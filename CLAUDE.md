@@ -1,5 +1,50 @@
 # Hinweise für Claude
 
+## Überblick
+
+Domain `pebs_hausanalyse`, Karte `custom:hausanalyse-karte`.
+
+- Stündliche Analyse aus Langzeitstatistik und Verlauf, alle 5 Minuten Neubewertung der aktuellen Zustände.
+- Bereiche: Wärmepumpe, Räume/Heizung, Strom, PV und Akku, Wallbox/E-Auto, Geräte, Licht, Fenster, Messwerte.
+- Befunde mit Begründung, Tipp und Kosten; ausblenden, beantworten, Verlauf.
+- Geführte Heizkörper-Messung mit Anlegefühlern, Typenschild-Fotos je Gerät, Rückfragen an Claude.
+
+## Thema → Datei
+
+Zuerst hier nachsehen und nur die genannten Dateien öffnen. Pfade unter `custom_components/pebs_hausanalyse/`; „Karte“ =
+`frontend/hausanalyse-karte.js`. „Einstieg“ sind Klassen und Funktionen
+zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick und Tabelle mitpflegen.
+
+| Thema | Dateien | Einstieg |
+| --- | --- | --- |
+| Ablauf: Daten holen, analysieren, speichern | `koordinator.py` | `Hausanalyse`, `async_analysieren`, `_live` |
+| Statistik, Verlauf, Zustände aus Home Assistant | `datenquellen.py` | `alles_holen`, `statistik`, `verlauf` |
+| Alle Analysen zusammenführen, Gesamtstatus | `analyse/motor.py` | `analysieren`, `_antworten_anwenden` |
+| Datenmodell, Befund, Bereich, Rechenhilfen | `analyse/basis.py` | `Daten`, `Befund`, `Bereich` |
+| Wärmepumpe | `analyse/waermepumpe.py`, `analyse/wp_messung.py` | `analysieren`, `cop_grenze`, `effizienz_je_kelvin` |
+| Räume, Heizkörper, Thermostate | `analyse/raeume.py` | `raum_ist`, `raum_soll` |
+| Heizkörper-Messung | `analyse/messung.py` | `plan_erstellen`, `schritt`, `bewerten`, `ansicht` |
+| Stromverbrauch, Treiber, Grundlast | `analyse/strom.py`, `analyse/energie.py` | `grundlast_befunde`, `gesamtverbrauch` |
+| PV, Akku | `analyse/pv.py` | `analysieren` |
+| Wallbox, E-Auto | `analyse/mobilitaet.py` | `analysieren` |
+| Haushaltsgeräte und ihre Läufe | `analyse/geraete.py` | `laeufe` |
+| Licht und Kosten je Lampe | `analyse/licht.py` | `leistungen`, `anwesenheit` |
+| Fenster und Lüften | `analyse/fenster.py` | `kosten_je_stunde` |
+| Fehlende oder springende Messwerte | `analyse/messwerte.py` | `analysieren` |
+| Kosten je Befund | `analyse/kosten.py` | `strompreis`, `netzkosten` |
+| Vergleich mit ähnlichen Haushalten | `analyse/vergleich.py` | `stromspiegel`, `heizspiegel_kategorie` |
+| Verlauf der Befunde | `analyse/verlauf.py` | `fortschreiben`, `abfragen` |
+| Rückfragen an Claude | `auftraege.py`, `rueckfragen.py`, Karte | `Rueckfragen`, `antwort_pruefen`, `daten_lesen`, `_rfBereichHtml` |
+| Meldung an den peBs-Verbund | `verbund.py` | `meldung` |
+| Typenschild-Fotos | `image.py`, `__init__.py` | `Typenschild`, `TypenschildAnsicht` |
+| Sensoren, Knöpfe, Mess-Solltemperatur | `sensor.py`, `button.py`, `number.py` | `BereichSensor`, `KennzahlSensor`, `Messtemperatur` |
+| Einrichtung, Vorschläge für Entitäten | `config_flow.py`, `erkennung.py` | `vorschlaege` |
+| Karte: Bereiche, Befunde, Messung | Karte | `_bereichHtml`, `_befundHtml`, `_messungHtml` |
+
+`analyse/` kommt ohne Home Assistant aus. Eine neue Analyse als Modul dort anlegen und in `analyse/motor.py` einhängen.
+
+Tests: `python -m pytest -q tests`.
+
 ## Versionsnummern und Releases
 
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
