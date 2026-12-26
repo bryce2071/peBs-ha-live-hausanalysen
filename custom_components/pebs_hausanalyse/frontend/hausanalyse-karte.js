@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.19.1";
+  const VERSION = "1.20.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -95,6 +95,10 @@
     }
     return chips.length ? `<span class="chips">${chips.join("")}</span>` : "";
   };
+
+  // Ab 1.20.0: Zahlen vom Menü bis zum Befund – im Menü zählen nur Störungen und Warnungen
+  const zuTun = (zahlen) => ((zahlen && zahlen.alarm) || 0) + ((zahlen && zahlen.warnung) || 0);
+  const zahlChip = (n) => (n ? `<span class="g-zahl" title="${n} zu prüfen – zählt links im Menü mit">${n}</span>` : "");
 
   const zeit = (iso) => {
     const d = new Date(iso || "");
@@ -358,6 +362,15 @@
     .aus-zeile .wann { display: block; font-size: 0.78em; color: var(--secondary-text-color); }
     .aus-zeile .knoepfe { margin: 0; flex: none; }
     details.befund { border: none; margin: 4px 0; }
+    .g-zahl { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: 0; flex: none; background: var(--accent-color, #ff9800); color: var(--text-accent-color, #fff); }
+      .g-zahl.grau { background: color-mix(in srgb, var(--secondary-text-color, #727272) 20%, transparent); color: var(--primary-text-color, #212121); }
+      .g-summe { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0; font-size: 14px; } .g-gesamt { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; } .g-plus { color: var(--secondary-text-color); }
+      .g-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; cursor: pointer; color: var(--primary-text-color); background: color-mix(in srgb, var(--f, var(--primary-color)) 13%, var(--card-background-color, #fff)); border: 1px solid color-mix(in srgb, var(--f, var(--primary-color)) 40%, transparent); border-radius: 18px; padding: 5px 10px; }
+      .g-chip ha-icon { --mdc-icon-size: 18px; color: var(--f, var(--primary-color)); }
+      .g-bereich { background: color-mix(in srgb, var(--f, var(--primary-color)) 13%, var(--card-background-color, #fff)); border: 1px solid color-mix(in srgb, var(--f, var(--primary-color)) 40%, transparent); border-left: 6px solid var(--f, var(--primary-color)); border-radius: 12px; padding: 10px 12px; margin: 18px 0; }
+      .g-bereich > h3, .g-bereich > h4 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 8px; } .g-bereich > h3 ha-icon, .g-bereich > h4 ha-icon { --mdc-icon-size: 21px; color: var(--f, var(--primary-color)); flex: none; }
+    details.bereich.mit-zahl { background: color-mix(in srgb, var(--f) 9%, transparent); border: 1px solid color-mix(in srgb, var(--f) 40%, transparent); border-left: 6px solid var(--f); border-radius: 12px; padding: 0 8px; margin: 10px 0; }
+    details.befund.zaehlt { background: var(--card-background-color, #fff); border: 1px solid color-mix(in srgb, var(--f) 45%, transparent); border-left: 4px solid var(--f); border-radius: 10px; padding: 2px 8px; }
     details.befund > summary { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; list-style: none; padding: 4px 0; }
     details.befund > summary ha-icon { --mdc-icon-size: 20px; flex: none; }
     details.befund > summary .t { flex: 1; }
@@ -2715,6 +2728,12 @@
         if (cfg.rueckfragen !== false) html += this._rfBereichHtml();
         const bereiche = ordnen(a.bereiche, cfg.bereiche, cfg.nur_auffaellig);
         if (!bereiche.length && cfg.nur_auffaellig) html += `<div class="leer">Nichts Auffälliges.</div>`;
+        const mitZahl = (a.bereiche || []).map((b) => ({ b, n: b.status === "inaktiv" ? 0 : zuTun(stufenZahlen(b, null)) }))
+          .filter((x) => x.n && (bereiche.some((y) => y.key === x.b.key) || x.b.key === "messung"));
+        if (mitZahl.length) {
+          html += `<div class="g-summe"><span class="g-gesamt">${zahlChip(mitZahl.reduce((n, x) => n + x.n, 0))} zu prüfen =</span>`
+            + mitZahl.map((x, i) => `${i ? '<span class="g-plus">+</span>' : ""}<button class="g-chip" style="--f:${FARBE[x.b.status] || FARBE.warnung}" data-aktion="rf_zu" data-art="bereich" data-id="${esc(x.b.key)}" title="Zum Bereich „${esc(x.b.name)}“"><ha-icon icon="${esc(x.b.symbol || "mdi:circle")}"></ha-icon><span>${esc(x.b.name)}</span>${zahlChip(x.n)}</button>`).join("") + `</div>`;
+        }
         for (const b of bereiche) html += this._bereichHtml(b);
         if (cfg.verlauf !== false) html += this._verlaufHtml(a.bereiche);
       }
@@ -2763,6 +2782,7 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>Orange Zahlen (neu in 1.20):</b> Die Zahl links bei „Haus“ sind die Störungen und Warnungen. Oben steht, auf welche Bereiche sie sich verteilt („… zu prüfen = …“) – antippen öffnet den Bereich. Dort steht dieselbe Zahl neben dem Namen, der Bereich ist farbig hinterlegt, und die einzelnen Befunde, die zählen, haben einen farbigen Rahmen. Verbesserungen und Infos zählen nicht mit.",
         "<b>Dazu in anderen Integrationen</b> (neu in 1.19): Unter jedem Befund steht zugeklappt, welche Aufgabe und welche Claude-Frage daraus entstanden ist und wie weit sie ist. Deine Antwort hier („So gewollt“, „Geändert“) hakt die Aufgabe in peBs Familienaufgaben mit ab.",
         "Jeder Befund hat eine Stufe – Info (blaues Symbol), Verbesserung (gelb), Warnung (orange, bitte prüfen) oder Störung (rot) – und sagt, was ist, was es kostet oder sparen würde, warum es so ist und was du tun kannst.",
         "<b>Zählen</b>: Oben steht, wie viele Störungen, Warnungen und Verbesserungen es gerade gibt. Die Schildchen an den Bereichen (und an der Heizkörper-Messung) zählen dieselben Befunde je Stufe getrennt – zusammen ergeben sie die Zahlen oben. Warnungen und Störungen tragen ihr Schildchen auch am Befund selbst. Infos zählen nicht mit.",
@@ -2803,9 +2823,10 @@
       const status = b.status || "ok";
       const befunde = attr.befunde || [];
       const offen = this._istOffen(`b|${b.key}`, (RANG[status] ?? 0) >= RANG.warnung);
-      let html = `<details class="bereich"${offen ? " open" : ""} data-k="b|${esc(b.key)}"><summary>`
+      const n = status === "inaktiv" ? 0 : zuTun(stufenZahlen(b, befunde));
+      let html = `<details class="bereich${n ? " mit-zahl" : ""}"${n ? ` style="--f:${FARBE[status] || FARBE.warnung}"` : ""}${offen ? " open" : ""} data-k="b|${esc(b.key)}"><summary>`
         + `<ha-icon icon="${esc(b.symbol || "mdi:circle")}" style="color:${FARBE[status] || FARBE.info}"></ha-icon>`
-        + `<span class="mitte"><span class="name">${esc(b.name)}</span><span class="unter">${esc(b.zusammenfassung || "")}</span></span>`
+        + `<span class="mitte"><span class="name">${esc(b.name)}</span> ${zahlChip(n)}<span class="unter">${esc(b.zusammenfassung || "")}</span></span>`
         + this._rfChip(this._rfImBereich(b.key), true)
         + (status !== "inaktiv" ? stufenChips(stufenZahlen(b, befunde), status) : "")
         + `<ha-icon class="pfeil" icon="mdi:chevron-double-down"></ha-icon></summary><div class="inhalt">`;
@@ -3011,7 +3032,7 @@
       const entwurf = this._entwuerfe.has(f.id) ? this._entwuerfe.get(f.id) : ((a && a.notiz) || "");
       const knopf = (wert, icon, text) =>
         `<button data-aktion="antwort" data-id="${esc(f.id)}" data-wert="${wert}"><ha-icon icon="${icon}"></ha-icon>${text}</button>`;
-      return `<details class="befund"${offen ? " open" : ""} data-k="${esc(k)}"><summary>`
+      return `<details class="befund${f.stufe === "warnung" || f.stufe === "alarm" ? " zaehlt" : ""}" style="--f:${farbe}"${offen ? " open" : ""} data-k="${esc(k)}"><summary>`
         + `<ha-icon icon="${esc(f.symbol || "mdi:information-outline")}" style="color:${farbe}"></ha-icon>`
         + `<span class="t">${esc(f.titel)}</span>`
         + this._rfChip(this._rfFuer({ art: "befund", id: f.id }))
@@ -3649,7 +3670,7 @@
       const mb = ((this._zustand(STATUS) || {}).attributes?.bereiche || []).find((x) => x.key === "messung");
       let html = `<details class="bereich messung"${offen ? " open" : ""} data-k="messung"><summary>`
         + `<ha-icon icon="mdi:clipboard-pulse-outline" style="color:var(--primary-color)"></ha-icon>`
-        + `<span class="mitte"><span class="name">${esc(v.titel || "Heizkörper-Messung")}</span>`
+        + `<span class="mitte"><span class="name">${esc(v.titel || "Heizkörper-Messung")}</span> ${mb && mb.status !== "inaktiv" ? zahlChip(zuTun(stufenZahlen(mb, null))) : ""}`
         + `<span class="unter">${esc(v.runde && v.runden_gesamt ? `Runde ${v.runde} von ${v.runden_gesamt}` : "geführte Messung mit Anlegefühlern")}</span></span>`
         + this._rfChip(this._rfImBereich("messung"), true)
         + (mb && mb.status !== "inaktiv" ? stufenChips(stufenZahlen(mb, null), mb.status) : "")

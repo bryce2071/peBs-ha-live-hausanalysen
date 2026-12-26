@@ -102,3 +102,12 @@ Tests: `python -m pytest -q tests`.
   in peBs Familienaufgaben ab und legt Claude-Fragen ab). Karte: gemeinsamer Baustein `PebsVerbund` (gleich in allen
   peBs-Karten, nach „Weitergeben“), Zeile in `_befundWg` (Befund und Verlauf, gleiche id wie „Weitergeben“). Hilfe in
   `_hilfeAllgemein` und `_hilfeBefunde`. Test in `tests/test_ha.py` (Befund beantworten).
+
+## Zahlen vom Menü bis zum Eintrag (ab 1.20.0, Regel für alle peBs-Karten)
+
+- Wunsch des Nutzers: Jede Zahl im Menü führt über Tab → Reiter der Karte → Bereich bis zum einzelnen Eintrag; auf jeder
+  Ebene ergibt die Summe die Zahl darüber. Keine Zahl neben der Kartenüberschrift. Orange (`.g-zahl`) zählt im Menü mit,
+  `.g-zahl.grau` ist nur eine Anzahl. Die Zahl links, am Tab und die Farben setzt „peBs Menü-Zahlen“
+  (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
+- Hier: `zuTun`/`zahlChip` (Störungen + Warnungen, `sensor.hausanalyse_befunde` Attribut `anzahl`), Aufteilung `.g-summe`
+  über den Bereichen, `details.bereich.mit-zahl` und `details.befund.zaehlt`.
