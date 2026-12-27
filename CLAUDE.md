@@ -231,7 +231,8 @@ Tests: `python -m pytest -q tests`.
 - Gelesene Attribute: `qualitaet`, `hinweis`, `vorher_w`, `bekannte_geraete`, `unbekannt_w` – ändern sie sich in peBs
   Grundlast, hier mitziehen (dort in der CLAUDE.md unter „Entitäten, Attribute, Dienst“ vermerkt).
 - Stand beim Nutzer (5.12.2026, unverändert am 28.12.2026): noch kein geprüfter Wert (FRITZ-Lesekopf ohne PIN,
-  Fronius-Smartmeter misst 40–46 % zu wenig) – die Hausanalyse zeigt deshalb „Grundlast: Messung unsicher“.
+  Fronius-Smartmeter misst deutlich zu wenig) – die Hausanalyse zeigt deshalb „Grundlast: Messung unsicher“. Genaue
+  Messwerte bewusst nicht hier (Repo öffentlich, siehe „Veröffentlichung“).
 - Im Dashboard „Haus“, Tab „Hausanalyse“, steht direkt nach „Kennzahlen“ eine eigene Gruppe „Grundlast“ mit den
   Sensoren von peBs Grundlast (beschrieben in deren CLAUDE.md); die Kachel „Grundlast nachts“ hier blieb.
 - Noch nicht in den zugeklappten Erklärungen der Karte beschrieben (stammt aus der Zeit vor 1.9.0).
