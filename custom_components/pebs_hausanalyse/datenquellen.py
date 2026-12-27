@@ -42,6 +42,7 @@ FUENF_LISTEN = ("pv_leistung",)  # Durchfluss × Spreizung und Abgleich der WP-S
 # Anlegefühler für die Heizkörper-Messung, die die Integration selbst findet (Gerätemodell)
 FUEHLER_MODELLE = ("SNZB-02LD",)
 VERLAUF_WP = ("verdichter", "abtauen", "wp_ww_betrieb", "wp_sperre")
+VERLAUF_COP = ("wp_cop_heizen", "wp_cop_ww")  # ohne Langzeitstatistik, ändern sich alle paar Sekunden
 
 
 def _ids(opt: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
@@ -323,6 +324,7 @@ async def alles_holen(hass: HomeAssistant, opt: dict[str, Any], messung: dict[st
 
     verl: dict[str, list[Punkt]] = {}
     verl.update(await verlauf(hass, _ids(opt, VERLAUF_WP), jetzt - dt.timedelta(days=9), jetzt))
+    verl.update(await verlauf(hass, _ids(opt, VERLAUF_COP), jetzt - dt.timedelta(days=7, hours=1), jetzt))
     verl.update(await verlauf(hass, _listen(opt, ("lichter",)), jetzt - dt.timedelta(days=16), jetzt))
     verl.update(await verlauf(hass, _listen(opt, ("fenster",)), jetzt - dt.timedelta(days=HISTORIE_TAGE), jetzt))
     verl.update(await verlauf(hass, thermostate + _listen(opt, ("raumregler",)), jetzt - dt.timedelta(days=4), jetzt, attribute=True))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 
 from . import vergleich as V
+from . import wp_cop
 from . import wp_messung as WM
 from .basis import (
     Bereich,
@@ -236,6 +237,7 @@ def analysieren(D: Daten) -> Bereich:
     B.kennzahl("heute", "Heute Wärme / Strom", None, text=f"{de(heute_w, 0)} / {de(heute_e, 1)} kWh",
                symbol="mdi:fire", vergleich=f"Strom bisher ≈ {euro(heute_e * p)}" if heute_e is not None else None)
     _messung_kennzahlen(B, M)
+    wp_cop.ergaenzen(D, B)
 
     # --- Heizwärme je Gradtag
     def kd(t: dt.date) -> float | None:

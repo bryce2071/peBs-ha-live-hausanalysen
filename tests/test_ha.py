@@ -65,6 +65,8 @@ async def test_einrichtung_erkennt_entitaeten():
         "sensor.evcc_fronius_wattpilot_vehicle_soc": {},
         "sensor.wp_volume_stream_wp1": {"device_class": "volume_flow_rate"},
         "sensor.geraeteraum_wp_inverter_aufnahmeleistung": {"device_class": "power", "friendly_name": "WP Inverter Aufnahmeleistung"},
+        "sensor.geraeteraum_wp_geschatzter_wasser_inverter_cop_heizen_wp1": {"friendly_name": "WP Geschätzter Wasser Inverter COP Heizen WP1"},
+        "sensor.geraeteraum_wp_geschatzter_wasser_inverter_cop_warmwasser_wp1": {"friendly_name": "WP Geschätzter Wasser Inverter COP Warmwasser WP1"},
     }.items():
         hass.states.setzen(eid, "1", attr)
     from types import SimpleNamespace as NS
@@ -72,6 +74,9 @@ async def test_einrichtung_erkennt_entitaeten():
     hass.registry = {"binary_sensor.k9": NS(platform="zha", area_id="emilys_zimmer", device_id=None, domain="binary_sensor"),
                      "sensor.geraeteraum_wp_inverter_aufnahmeleistung": NS(platform="stiebel_eltron_isg", area_id=None, device_id=None,
                                                                          domain="sensor")}
+    for art in ("heizen", "warmwasser"):
+        hass.registry[f"sensor.geraeteraum_wp_geschatzter_wasser_inverter_cop_{art}_wp1"] = NS(
+            platform="stiebel_eltron_isg", area_id=None, device_id=None, domain="sensor")
     flow = config_flow.HausanalyseConfigFlow()
     flow.hass = hass
     form = await flow.async_step_user()
@@ -93,6 +98,7 @@ async def test_einrichtung_erkennt_entitaeten():
     assert o["test_temperatur"] == 24.0 and o["test_raum"] == "Wohnzimmer"
     assert o["wp_volumenstrom"] == "sensor.wp_volume_stream_wp1"
     assert o["wp_inverter"] == "sensor.geraeteraum_wp_inverter_aufnahmeleistung"
+    assert o["wp_cop_heizen"].endswith("cop_heizen_wp1") and o["wp_cop_ww"].endswith("cop_warmwasser_wp1")
     assert o["waermetraeger"] == "wasser" and o["glykol_anteil"] == 30
 
 

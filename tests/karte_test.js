@@ -17,7 +17,7 @@ globalThis.document = { createElement: () => ({}) };
 require(path.join(__dirname, "..", "custom_components", "pebs_hausanalyse", "frontend", "hausanalyse-karte.js"));
 const {
   ordnen, miniMarkdown, esc, verlaufGruppen, zeitraumText, antwortText, zahlDe, stufe, messtempHilfe, ausblendenFrage, HausanalyseKarte,
-  bezugKey, befundBereich, istNeu, wannOptionen, zeitText,
+  bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage,
 } = globalThis.hausanalyseKarte;
 
 const bereiche = [
@@ -488,3 +488,10 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   console.error(err);
   process.exit(1);
 });
+
+// COP-Verlauf: Stundenlisten, Lücken bleiben Lücken, Tagesmittel
+const cop = copPunkte({ start: new Date(2026, 11, 26, 22).toISOString(), heizen: [4, null, 5, 3], ww: [], vorlauf: [38, 39, 40, 41], aussen: null });
+assert.equal(cop.length, 4);
+assert.equal(cop[1].heizen, null);
+assert.deepEqual(copTage(cop).map((t) => [t.heizen, t.ww, t.vorlauf]), [[4, null, 40.5], [4, null, 38.5]]);
+assert.deepEqual(copPunkte(null), []);

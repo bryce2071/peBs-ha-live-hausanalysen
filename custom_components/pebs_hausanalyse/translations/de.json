@@ -86,6 +86,8 @@
           "wp_ruecklauf": "Rücklauf an der Wärmepumpe",
           "wp_volumenstrom": "Volumenstrom an der Wärmepumpe",
           "wp_inverter": "Leistung laut Steuerung (Inverter)",
+          "wp_cop_heizen": "Geschätzter COP Heizen",
+          "wp_cop_ww": "Geschätzter COP Warmwasser",
           "waermetraeger": "Wärmeträger im Heizkreis der Wärmepumpe",
           "glykol_anteil": "Glykol-Anteil",
           "ww_temp": "Warmwasser-Temperatur",
@@ -113,6 +115,8 @@
           "wp_ruecklauf": "Zusammen mit Vorlauf und Volumenstrom für die Wärme aus Durchfluss × Spreizung.",
           "wp_volumenstrom": "Z. B. „Volumenstrom WP1“ der ISG – für Wärme aus Durchfluss × Spreizung, COP jetzt und Effizienz je Kelvin Vorlauf.",
           "wp_inverter": "Z. B. „Inverter Aufnahmeleistung“ der ISG. Wird mit dem Netzzähler abgeglichen – kein Ersatz für einen echten Zähler.",
+          "wp_cop_heizen": "Z. B. „Geschätzter Wasser Inverter COP Heizen WP1“ der ISG – für den COP-Verlauf neben Außen- und Vorlauftemperatur. Eine Schätzung, keine Messung.",
+          "wp_cop_ww": "Wie oben, für die Warmwasserbereitung.",
           "waermetraeger": "Glykol (Frostschutz) speichert weniger Wärme als Wasser; die Wärme aus Durchfluss × Spreizung wird entsprechend kleiner gerechnet. Steht im Inbetriebnahmeprotokoll.",
           "glykol_anteil": "Volumenanteil Glykol in % – nur bei Glykol. Typisch 25–35 %."
         }

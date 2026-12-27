@@ -22,6 +22,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Alle Analysen zusammenführen, Gesamtstatus | `analyse/motor.py` | `analysieren`, `_antworten_anwenden` |
 | Datenmodell, Befund, Bereich, Rechenhilfen | `analyse/basis.py` | `Daten`, `Befund`, `Bereich` |
 | Wärmepumpe | `analyse/waermepumpe.py`, `analyse/wp_messung.py` | `analysieren`, `cop_grenze`, `effizienz_je_kelvin` |
+| COP-Verlauf (Schätzung der Steuerung) | `analyse/wp_cop.py`, Karte | `verlauf`, `ergaenzen`, `_copVerlaufHtml`, `copPunkte` |
 | Räume, Heizkörper, Thermostate | `analyse/raeume.py` | `raum_ist`, `raum_soll` |
 | Heizkörper-Messung | `analyse/messung.py` | `plan_erstellen`, `schritt`, `bewerten`, `ansicht` |
 | Stromverbrauch, Treiber, Grundlast | `analyse/strom.py`, `analyse/energie.py` | `grundlast_befunde`, `gesamtverbrauch` |
@@ -112,6 +113,16 @@ Tests: `python -m pytest -q tests`.
   (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
 - Hier: `zuTun`/`zahlChip` (Störungen + Warnungen, `sensor.hausanalyse_befunde` Attribut `anzahl`), Aufteilung `.g-summe`
   über den Bereichen, `details.bereich.mit-zahl` und `details.befund.zaehlt`.
+
+## COP-Verlauf der Wärmepumpe (ab 1.22.0)
+
+- Einstellungen `wp_cop_heizen`, `wp_cop_ww` (ISG: „Geschätzter Wasser Inverter COP …“). Die Sensoren haben keine
+  Langzeitstatistik und sind ohne laufenden Verdichter „nicht verfügbar“ – deshalb aus dem Verlauf (`VERLAUF_COP`,
+  7 Tage, der Recorder hält standardmäßig 10), je Stunde nach Dauer gewichtet, ab 5 Minuten Laufzeit, nur Werte von 1 bis 10
+  (Anlaufen und Abtauen liefern Ausreißer bis über 30).
+- Ergebnis `extra.cop_verlauf` im Bereich Wärmepumpe: Stundenlisten `heizen`, `ww`, `aussen`, `vorlauf` ab `start`. Die Karte
+  zeichnet zwei Felder untereinander mit eigener Achse (nie zwei Achsen in einem Feld), dazu Tabelle je Tag.
+- Immer als Schätzung kennzeichnen: gleiche Fühler wie die Wärmemengen der Steuerung. Die Arbeitszahl kommt weiter aus den Zählern.
 
 ## Weitere zeigen: Ansicht bleibt stehen (ab 1.20.1)
 

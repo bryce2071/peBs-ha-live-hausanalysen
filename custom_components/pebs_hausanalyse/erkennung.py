@@ -204,6 +204,9 @@ async def vorschlaege(hass: HomeAssistant) -> dict[str, Any]:
                 setzen("wp_volumenstrom", eid)
             elif klasse == "power" and getattr(eintrag, "platform", None) == "stiebel_eltron_isg" and "inverter" in name:
                 setzen("wp_inverter", eid)  # Leistung laut Steuerung – kein Zähler
+            elif getattr(eintrag, "platform", None) == "stiebel_eltron_isg" and "inverter" in name \
+                    and re.search(r"\bcop\b", name.replace("_", " ")):
+                setzen("wp_cop_ww" if "warmwasser" in name or "water_heating" in name else "wp_cop_heizen", eid)
             elif re.search(r"evcc_.*_vehicle_soc$", eid):
                 setzen("auto_soc", eid)
             elif re.search(r"evcc_.*_vehicle_odometer$", eid):
