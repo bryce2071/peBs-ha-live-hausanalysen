@@ -200,9 +200,10 @@ Tests: `python -m pytest -q tests`.
   Kelvin ersetzt den Faustwert `V.COP_JE_KELVIN` bei `vorlauf_hoch`.
 - Karte: `_copVorlaufHtml` (Tabelle aus `extra.cop_vorlauf`) zeigt nur die relative Effizienz, bewusst keine absolute Arbeitszahl.
 - Abgrenzung zum COP-Verlauf (ab 1.22.0): Der nimmt die COP-Sensoren der ISG, hier rechnet die Hausanalyse selbst – mit Glykol.
-- Stand beim Nutzer (7.12.2026): Der Netzzähler bestätigt den Shelly (×0,93), die Steuerung zeigt etwa das Doppelte (×0,47).
-  Die Wärmemengen der ISG sind mindestens 1,7-mal zu hoch, passen aber zu Durchfluss × Spreizung (dieselben Fühler).
-  Effizienz +1,3 % je Kelvin weniger Vorlauf. Glykol: Sorte und Anteil nicht bekannt, eingestellt ist Propylenglykol 30 %.
+- Stand beim Nutzer (7.12.2026): Der Netzzähler bestätigt den Shelly, die Steuerung zeigt etwa das Doppelte. Die
+  Wärmemengen der ISG sind deutlich zu hoch, passen aber zu Durchfluss × Spreizung (dieselben Fühler). Glykol: Sorte und
+  Anteil nicht bekannt, eingestellt ist Propylenglykol 30 %. Genaue Messwerte bewusst nicht hier (Repo öffentlich, siehe
+  „Veröffentlichung“).
 - Einstellungen per Werkzeug (`ha_set_integration`, Menü `waermepumpe`) immer mit allen Feldern des Abschnitts schicken –
   `bereinigen` leert Entitätsfelder, die fehlen.
 - Tests: `tests/test_analyse.py` (`test_glykol_und_grenze`, `test_messung_netzabgleich_und_plausibilitaet`,
