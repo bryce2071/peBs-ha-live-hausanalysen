@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.24.0";
+  const VERSION = "1.24.1";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -615,6 +615,9 @@
     .knoepfe button.erledigt-knopf { color: var(--success-color, #43a047); border-color: var(--success-color, #43a047); }
     .a-aufgabe { display: flex; gap: 4px; align-items: center; margin-top: 6px; }
     .auftrag .a-aufgabe ha-icon { --mdc-icon-size: 15px; color: var(--primary-color); margin: 0; }
+    .auftrag .a-aufgabe > ha-icon, .auftrag .a-aufgabe > .knoepfe { flex: none; margin: 0; }
+    .auftrag .a-aufgabe > span:not(.knoepfe) { flex: 1; min-width: 0; }
+    .auftrag .a-aufgabe button { white-space: nowrap; }
     details.rueckfrage { border: none; margin: 2px 0 4px; }
     details.rueckfrage > summary { cursor: pointer; list-style: none; color: var(--primary-color); font-size: 0.88em; padding: 4px 0; }
     details.rueckfrage > summary ha-icon { --mdc-icon-size: 16px; vertical-align: -3px; }
@@ -3668,7 +3671,7 @@
       if (!e.ok) return `<div class="klein a-aufgabe"><ha-icon icon="mdi:information-outline"></ha-icon><span>${esc(e.text || "Nicht abgehakt.")}</span></div>`;
       if (e.zurueck) return `<div class="klein a-aufgabe"><ha-icon icon="mdi:undo"></ha-icon><span>Abhaken zurückgenommen ${esc(zeitText(e.zurueck))} – ${esc(e.text)}</span></div>`;
       return `<div class="klein a-aufgabe"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span>Von Claude abgehakt: ${esc(e.text)}</span>`
-        + ` <button data-aktion="rf_erledigt_zurueck" data-auftrag="${esc(x.id)}" title="Den Befund wieder öffnen">Rückgängig</button></div>`;
+        + `<span class="knoepfe klein"><button data-aktion="rf_erledigt_zurueck" data-auftrag="${esc(x.id)}" title="Den Befund wieder so stellen wie davor">Rückgängig</button></span></div>`;
     }
 
     /** „Antworten“ nur unter der neuesten Rückfrage zum selben Bezug, wenn sie beantwortet ist – kommt danach schon eine

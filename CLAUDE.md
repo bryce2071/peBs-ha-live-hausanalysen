@@ -234,3 +234,8 @@ Tests: `python -m pytest -q tests`.
   `abhaken_befund` lässt nur abgeschlossene aus (`antwort.zu`) – zu prüfen, später, „besteht weiterhin“ und eine Notiz
   nicht. Die gespeicherte Antwort trägt weiter `von`/`auftrag` (für „Rückgängig“), „zuruecksetzen“ mit `frueher` lässt
   die Notiz von davor als offene Antwort stehen.
+- Ab 1.24.1: `_abhaken` merkt in `frueher` den ganzen Stand davor (status, spaeter, notiz – über `hinweise.neu_lesen`);
+  `_erledigt_zurueck` stellt „zu prüfen“, „zu klären“, „wartet“ bzw. „später“ mit Tag über `async_beantworten` wieder
+  her, sonst (davor offen oder „später“ inzwischen vorbei) wie bisher `zuruecksetzen` mit `frueher`. Der Knopf
+  „Rückgängig“ steht in `span.knoepfe.klein` (sonst sah er wie ein Systemknopf aus und brach am Handy um). Test:
+  `test_rueckgaengig_stellt_den_stand_davor_her`.

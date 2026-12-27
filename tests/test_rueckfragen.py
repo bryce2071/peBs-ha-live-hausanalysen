@@ -291,9 +291,9 @@ class Analyse:
     def geraete_liste(self):
         return [("kuehlschrank", "Kühlschrank")]
 
-    async def async_beantworten(self, bid, antwort, notiz, *, von="", auftrag="", frueher=None):
+    async def async_beantworten(self, bid, antwort, notiz, spaeter=None, *, von="", auftrag="", frueher=None):
         self.aufrufe.append(("beantworten", bid, antwort, notiz) + ((von, auftrag) if von else ())
-                            + ((frueher,) if frueher else ()))
+                            + ((frueher,) if frueher else ()) + ((spaeter,) if spaeter else ()))
         antworten = self.zustand.setdefault("antworten", {})
         if antwort == "zuruecksetzen":
             antworten.pop(bid, None)
@@ -307,6 +307,7 @@ class Analyse:
                     b["antwort"] = dict(antworten[bid])
                 else:
                     b.pop("antwort", None)
+        return {"ok": True, "befund_id": bid}
 
     async def async_ausblenden(self, bid, tage):
         self.aufrufe.append(("ausblenden", bid, tage))
@@ -521,7 +522,8 @@ async def test_claude_hakt_befund_ab():
     assert erg == {"ok": True, "erledigt": {"ok": True, "text": f"Befund „{BEFUND['titel']}“: So gewollt (nichts zu tun)"}}
     notiz = "Wallbox hängt am Unterzähler\nVon Claude abgehakt – deine Antwort: Das ist Absicht, passt so."
     assert a.aufrufe[-1] == ("beantworten", BEFUND["id"], "gewollt", notiz, "claude", x["id"])
-    assert x["erledigt"]["frueher"] == {"notiz": "Wallbox hängt am Unterzähler"} and x["status"] == "beantwortet"
+    assert x["erledigt"]["frueher"] == {"status": "offen", "notiz": "Wallbox hängt am Unterzähler"}
+    assert x["status"] == "beantwortet"
     # schon beantwortet → nichts mehr abzuhaken
     await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Und sonst?"})
     y = r.liste[-1]
@@ -543,4 +545,29 @@ async def test_claude_hakt_befund_ab():
     with pytest.raises(ServiceValidationError):
         await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": z["id"]})
     assert rueckfragen.abhaken_befund({"bezug": {"art": "bereich", "id": "strom"}}, a.ergebnis, a.alle_befunde) is None
+    r.async_stop()
+
+
+
+async def test_rueckgaengig_stellt_den_stand_davor_her():
+    """Ab 1.24.1: „Rückgängig“ nach Claudes Abhaken stellt den ganzen Stand davor wieder her – z. B. „zu prüfen“ mit
+    Notiz oder „später“ bis zu einem Tag; ist „später“ inzwischen vorbei, steht der Befund offen mit der Notiz."""
+    hass, a, r, starts, status = _aufbau(token=False)
+    await r.async_laden()
+    a.zustand["antworten"] = {BEFUND["id"]: {"status": "zu_pruefen", "notiz": "erst Zähler ablesen", "von": "hand"}}
+    await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Ist Absicht, passt so."})
+    x = r.liste[-1]
+    await r.async_offene({"max": 5})
+    await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "Alles klar.", "erledigt": True})
+    assert x["erledigt"]["frueher"] == {"status": "zu_pruefen", "notiz": "erst Zähler ablesen"}
+    assert (await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": x["id"]}))["ok"]
+    assert a.aufrufe[-1] == ("beantworten", BEFUND["id"], "zu_pruefen", "erst Zähler ablesen")
+    # „später“: mit Tag zurück
+    a.zustand["antworten"] = {BEFUND["id"]: {"status": "offen", "spaeter": "2099-01-10", "von": "hand"}}
+    await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Hab ich geändert."})
+    y = r.liste[-1]
+    await r.async_offene({"max": 5})
+    await r.async_antwort_speichern({"auftrag": y["id"], "antwort": "Gut.", "erledigt": "geaendert"})
+    assert (await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": y["id"]}))["ok"]
+    assert a.aufrufe[-1] == ("beantworten", BEFUND["id"], "spaeter", "", "2099-01-10")
     r.async_stop()

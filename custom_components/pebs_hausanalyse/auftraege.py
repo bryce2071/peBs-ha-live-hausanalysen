@@ -38,6 +38,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import rueckfragen
+from .analyse import hinweise
 from .analyse import verlauf as befund_verlauf
 from .analyse.motor import NAMEN
 from .const import (
@@ -658,13 +659,14 @@ class Rueckfragen:
         if ab is None:
             return {"ok": False, "zeit": iso(jetzt),
                     "text": "Nicht abgehakt – zu dieser Rückfrage gibt es keinen offenen Befund (mehr)."}
-        alt = dict((self.a.zustand.get("antworten") or {}).get(ab["befund"]) or {})
+        alt = hinweise.neu_lesen((self.a.zustand.get("antworten") or {}).get(ab["befund"]))
         notiz = f"Von Claude abgehakt – deine Antwort: {text(a.get('text'), 300)}"
         if alt.get("notiz"):
             notiz = f"{alt['notiz']}\n{notiz}"
         await self.a.async_beantworten(ab["befund"], art, notiz[:1000], von="claude", auftrag=a["id"])
-        return {"ok": True, "befund": ab["befund"], "antwort": art, "zeit": iso(jetzt),
-                "frueher": {"notiz": alt["notiz"]} if alt.get("notiz") else None,
+        # ab 1.24.1: der ganze Stand davor (z. B. „zu prüfen“ oder „später“ mit Notiz) – „Rückgängig“ stellt ihn wieder her
+        frueher = {k: alt[k] for k in ("status", "spaeter", "notiz") if alt.get(k)}
+        return {"ok": True, "befund": ab["befund"], "antwort": art, "zeit": iso(jetzt), "frueher": frueher or None,
                 "text": f"Befund „{ab['titel']}“: {rueckfragen.ANTWORT_TEXT[art]}"}
 
     async def _erledigt_zurueck(self, a: dict[str, Any], jetzt: dt.datetime) -> dict[str, Any]:
@@ -676,9 +678,16 @@ class Rueckfragen:
         jetzt_antwort = (self.a.zustand.get("antworten") or {}).get(e.get("befund") or "") or {}
         if jetzt_antwort.get("von") != "claude" or jetzt_antwort.get("auftrag") != a["id"]:
             raise ServiceValidationError("Der Befund wurde inzwischen von Hand beantwortet – nichts zurückgenommen.")
-        await self.a.async_beantworten(e["befund"], "zuruecksetzen", None, frueher=e.get("frueher"))
+        frueher = e.get("frueher") or {}
+        status = frueher.get("status") or "offen"
+        erg: dict[str, Any] = {}
+        if frueher.get("spaeter") or (status != "offen" and status not in hinweise.ABSCHLUSS):
+            erg = await self.a.async_beantworten(e["befund"], "spaeter" if frueher.get("spaeter") else status,
+                                                 frueher.get("notiz") or "", spaeter=frueher.get("spaeter") or None)
+        if not erg or erg.get("ok") is False:  # davor offen (mit Notiz) – oder „später“ ist inzwischen vorbei
+            await self.a.async_beantworten(e["befund"], "zuruecksetzen", None, frueher=frueher)
         e["zurueck"] = iso(jetzt)
-        return {"ok": True, "text": "Der Befund ist wieder offen."}
+        return {"ok": True, "text": "Der Befund steht wieder wie davor."}
 
     def daten_lesen(self, daten: dict[str, Any]) -> dict[str, Any]:
         """Zähler, Messwerte und Zustände, die die Hausanalyse geholt hat – nur lesen."""
