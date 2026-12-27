@@ -204,7 +204,8 @@ Tests: `python -m pytest -q tests`.
   `bereinigen` leert Entitätsfelder, die fehlen.
 - Tests: `tests/test_analyse.py` (`test_glykol_und_grenze`, `test_messung_netzabgleich_und_plausibilitaet`,
   `test_messung_ohne_volumenstrom_bleibt_still`) mit Testdaten `hausdaten.mit_messung`; Karte in `tests/karte_test.js`.
-- Noch nicht in den zugeklappten Erklärungen der Karte (`_hilfeAllgemein`).
+- Erklärt zugeklappt unter „Wichtig zu wissen“ (`_hilfeAllgemein`, Punkt „Wärmepumpe genauer gemessen (seit 1.8)“ direkt
+  nach dem COP-Verlauf, seit 1.25.1). Ändern sich Namen von Kennzahlen oder Befunden, dort mitziehen.
 
 ## COP-Verlauf der Wärmepumpe (ab 1.22.0)
 
@@ -333,8 +334,10 @@ Tests: `python -m pytest -q tests`.
   `.pebs-claude-zahl` wie im Baustein „Weitergeben“, `data-cz` = Kennungen), `_czAuffrischen` (in `_alsGelesen`:
   Zahlen ohne Neuzeichnen kleiner). Orte: Kopf des Befunds, Kopf des Bereichs (Summe), „Zurückgestellt“/„Erledigt“,
   „Frage an Claude zu …“ eines Bereichs, Kopf der Messung, Kasten oben. Ersetzt die grünen Marker „neue Antwort“/„N neu“
-  und „Rückfrage offen“ (`_rfChip`, `_rfImBereich` sind weg); die Antwort selbst bleibt grün umrandet, bis die Seite neu
-  geladen wird. Hilfe: „Wichtig zu wissen“ und „So funktioniert's“ der Rückfragen.
+  und „Rückfrage offen“ (`_rfChip`, `_rfImBereich` und seit 1.25.1 auch die Stile `.rf-chip` sind weg); die Antwort
+  selbst bleibt grün umrandet, bis die Seite neu geladen wird. Hilfe: „Wichtig zu wissen“ und „So funktioniert's“ der
+  Rückfragen. Test: `tests/karte_test.js` (Hilfsfunktion `cz(ids, n)` im Teil „Rückfragen an Claude“, seit 1.25.1 – bis
+  dahin erwartete der Test noch die grünen Marker, deshalb schlug die Prüfung bei GitHub ab 1.25.0 fehl).
 - Neue Orte mit „Frage an Claude“ bekommen die Zahl ebenso, Bereiche die Summe ihrer Einträge.
 
 ## „Als Aufgabe angelegt“ auf jedem Gerät (Baustein „Weitergeben“, ab 1.14.0)

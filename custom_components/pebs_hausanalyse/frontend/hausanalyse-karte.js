@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.25.0";
+  const VERSION = "1.25.1";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -588,11 +588,6 @@
       min-width:20px; height:20px; padding:0 6px 0 4px; margin-inline-start:6px; border-radius:10px; font-size:12px; font-weight:600; line-height:1;
       letter-spacing:0; vertical-align:middle; flex:none; white-space:nowrap; align-self:center; background:var(--accent-color, #ff9800); color:var(--text-accent-color, #fff); }
     .pebs-claude-zahl ha-icon { --mdc-icon-size:13px; width:13px; height:13px; display:inline-flex; flex:none; margin:0; color:inherit; }
-    .rf-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75em; padding: 1px 7px; border-radius: 10px;
-      white-space: nowrap; align-self: center; flex: none; }
-    .rf-chip ha-icon { --mdc-icon-size: 14px; }
-    .rf-chip.neu { background: #0aac23; color: #fff; }
-    .rf-chip.offen { border: 1px solid var(--divider-color); color: var(--secondary-text-color); }
     .rf-status { font-size: 0.85em; color: var(--secondary-text-color); margin: 4px 0 6px; line-height: 1.4; }
     .warn { color: var(--warning-color, #ef6c00); }
     .gruen { color: var(--success-color, #43a047); }
@@ -2923,6 +2918,7 @@
         "<b>Aufgaben und Fragen schließen sich mit (peBs-Verbund, neu in 1.19):</b> Hast du zu einem Befund „Als Aufgabe“ oder „Claude fragen“ genutzt, hakt peBs Familienaufgaben die Aufgabe ab und die Claude-Frage wird abgelegt, sobald du den Befund abhakst („erledigt“ oder „nichts zu tun“; „nein – mache ich nicht“ und „ignoriert“ legen sie als ignoriert ab) – „offen“ öffnet die Aufgabe wieder. Unter jedem Befund steht zugeklappt „Dazu in anderen Integrationen“ mit Aufgabe und Frage samt Stand.",
         "Jede Stunde analysiert die Integration das ganze Haus: Wärmepumpe, Heizkörper und Räume, Strom, PV und Akku, Wallbox und E-Auto, Haushaltsgeräte, Licht, Fenster und Messwerte. ⟳ startet sofort eine Analyse.",
         "<b>COP-Verlauf der Wärmepumpe (neu in 1.22):</b> Im Bereich Wärmepumpe siehst du die letzten 7 Tage in Stunden: wie viel Wärme sie je Kilowattstunde Strom macht, getrennt nach Heizen und Warmwasser, darunter Vorlauf- und Außentemperatur. So siehst du, wie der COP fällt, wenn der Vorlauf steigt oder es draußen kälter wird. Diagramm antippen zeigt die Werte einer Stunde, „Als Tabelle je Tag“ die Tagesmittel. Die Werte schätzt die Steuerung der Wärmepumpe selbst, sie sind keine Messung.",
+        "<b>Wärmepumpe genauer gemessen (seit 1.8):</b> Mit Volumenstrom und Inverter-Leistung der Steuerung (Einstellungen → Wärmepumpe) rechnet die Hausanalyse die Wärme selbst aus: Durchfluss × Spreizung zwischen Vor- und Rücklauf, verringert um das Frostschutzmittel im Heizkreis (Wärmeträger und Glykol-Anteil, z. B. Propylenglykol 30 %). „Abgleich mit dem Netzzähler“ prüft, wenn keine Sonne scheint, kein Auto lädt und der Akku ruht, ob Zähler und Steuerung den Strom richtig messen (×1,00 = stimmt) – gerechnet wird mit der Messung, die der Netzzähler bestätigt. Ergäbe sich mehr Wärme je Kilowattstunde, als physikalisch möglich ist, meldet die Info „Wärmemengen der Steuerung sind zu hoch“; die Hinweise zu Warmwasser und Heizwärme je m² rechnen dann mit dem höchstens möglichen Wert. Dazu kommen „COP jetzt (geschätzt)“ (Wärmeleistung gerade ÷ Leistung laut Steuerung) und „Je Kelvin weniger Vorlauf“: wie viel Prozent Effizienz ein Kelvin weniger Vorlauf bei euch bringt, aus euren eigenen Heizstunden – darunter eine Tabelle je 5-K-Stufe (100 % = häufigste Stufe, auf gleiche Außentemperatur umgerechnet). Absolute Arbeitszahlen zeigt die Tabelle bewusst nicht: Die Temperaturfühler sind dieselben wie die der Steuerung, eine echte Arbeitszahl misst nur ein Wärmemengenzähler. Anders als der COP-Verlauf rechnet das die Hausanalyse selbst, mit Glykol.",
         "Verglichen wird mit deinen eigenen Vortagen – wetterbereinigt – und mit ähnlichen Haushalten. Woher ein Vergleichswert kommt (z. B. Stromspiegel, Heizspiegel, Feldtest Wärmepumpen), steht beim Befund.",
         "Kosten rechnet die Analyse mit deinem Strompreis; wo Sonnenstrom im Spiel ist, mit der entgangenen Einspeisevergütung.",
         "Was an Zählern und Sensoren fehlt, wird ausgelassen. Welche genutzt werden, legst du unter Einstellungen → Geräte &amp; Dienste → peBs Hausanalyse Live → Konfigurieren fest.",

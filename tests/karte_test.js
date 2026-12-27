@@ -135,6 +135,9 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   karte._hilfeOffen.add("allgemein");
   karte._zeichnen();
   assert.ok(karte.shadowRoot.innerHTML.includes('data-hilfe="allgemein" open'));
+  // „Wichtig zu wissen“ erklärt auch die genauere Messung der Wärmepumpe (seit 1.8, erklärt ab 1.25.1)
+  assert.ok(karte.shadowRoot.innerHTML.includes("<b>Wärmepumpe genauer gemessen (seit 1.8):</b>")
+    && karte.shadowRoot.innerHTML.includes("„Abgleich mit dem Netzzähler“") && karte.shadowRoot.innerHTML.includes("„Je Kelvin weniger Vorlauf“"));
   karte._hilfeOffen.delete("allgemein");
   karte._zeichnen();
   html = karte.shadowRoot.innerHTML;
@@ -381,14 +384,19 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   await new Promise((fertig) => setTimeout(fertig, 0)); // Laden der Rückfragen abwarten
   assert.equal(rfAufrufe[0].service, "rueckfragen");
   html = karteRf.shadowRoot.innerHTML;
-  // oben: Rückfragen an Claude mit Zahl der neuen Antworten, zugeklappt
+  // oben: Rückfragen an Claude, zugeklappt – ohne offene allgemeine Frage keine orange Zahl (h3 ist gelesen)
   assert.ok(html.includes('data-k="rueckfragen"><summary>') && html.includes("1 neue Antwort · 2 in Arbeit"));
-  assert.ok(html.includes('<ha-icon icon="mdi:robot-outline"></ha-icon>1 neu</span>'));
+  assert.ok(!html.split('data-k="rueckfragen"><summary>')[1].split("</summary>")[0].includes("pebs-claude-zahl"));
   assert.ok(html.includes('data-hilfe="rueckfragen"'));
-  // Marker: am Befund „neue Antwort“, am Bereich nur die Zahl, an der Messung „in Arbeit“
-  assert.ok(html.includes('<span class="t">Netzzähler sieht weniger, als die Wallbox lädt</span><span class="rf-chip neu" title="Neue Antwort von Claude"><ha-icon icon="mdi:robot-outline"></ha-icon>neue Antwort</span>'));
-  assert.ok(html.includes('<span class="rf-chip neu" title="Neue Antwort von Claude"><ha-icon icon="mdi:robot-outline"></ha-icon>1</span><span class="chips"><span class="chip"'));
-  assert.ok(html.includes('<span class="rf-chip offen" title="Rückfrage an Claude in Arbeit"><ha-icon icon="mdi:chat-processing-outline"></ha-icon></span><ha-icon class="pfeil"'));
+  // orange Zahl (ab 1.25): am Befund (h1), am Bereich die Summe (h1 + h2), an der Frage zum Bereich (h2), an der Messung
+  // (h4); die grünen Marker „neue Antwort“/„Rückfrage offen“ gibt es nicht mehr
+  const cz = (ids, n) => `<span class="pebs-claude-zahl" data-cz="${ids}" title="${n === 1 ? "1 Frage" : `${n} Fragen`} an Claude – offen `
+    + `oder die Antwort noch nicht gesehen"><ha-icon icon="mdi:chat-question-outline"></ha-icon>${n}</span>`;
+  assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger, als die Wallbox lädt</span>${cz("h1", 1)}`));
+  assert.ok(html.includes(`${cz("h1 h2", 2)}<span class="chips"><span class="chip"`));
+  assert.ok(html.includes(`Frage an Claude zu „Strom &amp; Verbrauch“${cz("h2", 1)}</summary>`));
+  assert.ok(html.includes(`<span class="unter">geführte Messung mit Anlegefühlern</span></span>${cz("h4", 1)}<ha-icon class="pfeil"`));
+  assert.ok(!html.includes("rf-chip"));
   // Antwort mit Zeilenumbruch und maskiertem HTML, Quellen, Vorschlag, Weitergeben
   assert.ok(html.includes("Der Zähler &lt;misst&gt; zu wenig.<br>Zweite Zeile."));
   assert.ok(html.includes('data-aktion="rf_entitaet" data-id="sensor.netz"') && html.includes('href="https://www.stromspiegel.de"'));
@@ -433,7 +441,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   rfDienst = rfAufrufe.filter((n) => n.service === "auftrag").pop();
   assert.deepEqual(rfDienst.service_data, { aktion: "neu", text: "Passt so.", wann: "sofort", befund_id: "strom.netz_wallbox" });
   assert.ok(!karteRf._rfAntwortAuf.has("oben|h1") && !karteRf.shadowRoot.innerHTML.includes('data-rf="antwort:oben:h1"'));
-  // gelesen: einmal melden, Marker weg, bis zum Neuladen grün umrandet
+  // gelesen: einmal melden, zählt nicht mehr, bis zum Neuladen grün umrandet
   karteRf._alsGelesen("h1");
   karteRf._alsGelesen("h1");
   const gelesen = rfAufrufe.filter((n) => n.service === "auftrag" && n.service_data.aktion === "gelesen");
@@ -441,7 +449,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.deepEqual(gelesen[0].service_data, { aktion: "gelesen", auftrag: "h1" });
   karteRf._zeichnen();
   html = karteRf.shadowRoot.innerHTML;
-  assert.ok(!html.includes(">neue Antwort</span>") && !html.includes("1 neu</span>"));
+  assert.ok(!html.includes('data-cz="h1') && html.includes(`${cz("h2", 1)}<span class="chips">`));
   assert.ok(html.includes('class="auftrag neu" data-auftrag="h1"'));
   // Teilen-Text: Bezug, Frage, Antwort, Quellen, Herkunft; Aufgabe mit Tag #Haus
   const teilen = karteRf._antwortText(rfDaten.auftraege[0]);
