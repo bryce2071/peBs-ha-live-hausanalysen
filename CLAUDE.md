@@ -30,6 +30,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Haushaltsgeräte und ihre Läufe | `analyse/geraete.py` | `laeufe` |
 | Licht und Kosten je Lampe | `analyse/licht.py` | `leistungen`, `anwesenheit` |
 | Fenster und Lüften | `analyse/fenster.py` | `kosten_je_stunde` |
+| Kontakt-Prüfung (Fenster offen/zu nach Neustart) | nicht in diesem Repo, siehe „Kontakt-Prüfung“ unten | `sensor.fensterkontakte_pruefung` |
 | Fehlende oder springende Messwerte | `analyse/messwerte.py` | `analysieren` |
 | Kosten je Befund | `analyse/kosten.py` | `strompreis`, `netzkosten` |
 | Vergleich mit ähnlichen Haushalten | `analyse/vergleich.py` | `stromspiegel`, `heizspiegel_kategorie` |
@@ -140,3 +141,21 @@ Tests: `python -m pytest -q tests`.
   „heute“ oder „vor 5 Min.“. `zeit` ist der letzte gelungene Abruf der Integration; lädt der Knopf nur die Ansicht neu,
   der Zeitpunkt dieses Ladens. Nach dem Aktualisieren muss dort die neue Zeit stehen.
 - `pebsStand` steht direkt hinter `PebsAktualisieren` und ist in allen peBs-Karten gleich.
+
+## Kontakt-Prüfung für Fenster und Türen (gehört nicht zu diesem Repo, seit 25.12.2026)
+
+- Hier nur beschrieben, weil die Karte „Kontakt-Prüfung“ im selben Dashboard steht (`dashboard-hausanalyse`, Tab
+  „Batterien & Fenster“, Markdown-Karte mit zugeklappter Erklärung). Der Code liegt direkt in Home Assistant:
+  `pyscript/fensterkontakte_pruefen.py`. Änderungen dort brauchen keine Versionsnummer und keinen Neustart.
+- Wunsch des Nutzers: Ein offenes Fenster bleibt nach einem Neustart offen und wird nicht zurückgesetzt; der echte Zustand
+  wird am Sensor geprüft.
+- Die Aqara-Kontakte (`lumi.sensor_magnet.aq2` an ZHA) lassen sich nicht abfragen, schicken aber etwa alle 50 Minuten ein
+  Lebenszeichen (Attribut 0xFF01). Feld 100 darin: 1 = offen, 0 = zu. ZHA wertet es nicht aus. Das Skript liest es und
+  berichtigt den Kontakt direkt in ZHA, dadurch stimmen auch alle Anzeigen, Automationen und die Fenster-Analyse hier.
+- `sensor.fensterkontakte_pruefung`: „alle bestätigt“, „x noch unbestätigt“ oder „nicht aktiv“; Attribute `kontakte` und
+  `korrekturen` (die letzten 10). Beides beginnt nach jedem Neustart neu.
+- Das Skript nutzt Interna von ZHA. Steht dort nach einem Update „nicht aktiv“, zuerst das Skript prüfen.
+- Die Automation „Fenster & Türen: nach Neustart auf geschlossen setzen“ (mit `pyscript/kontakte_nach_neustart.py`) ist
+  dadurch ersetzt und bleibt ausgeschaltet: Sie hat offene Fenster nach jedem Neustart fälschlich auf „zu“ gesetzt.
+- Öffnungszeit, Schließzeit, Zähler und „Geöffnet seit“ je Fenster gab es schon vorher als Helfer. Nach einer Berichtigung
+  zählt „Geöffnet seit“ ab der Berichtigung.
