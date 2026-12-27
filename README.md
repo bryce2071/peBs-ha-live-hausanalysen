@@ -15,6 +15,9 @@ appliances, fridge, lights, windows) with weather-normalised comparisons against
 households, findings with reasons and tips, a guided radiator measurement using your smart thermostats and questions to
 Claude about any finding or area. German UI.*
 
+> **Start von Home Assistant (ab 1.24.2):** Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – so hält das
+> Einlesen den Start nicht auf. Ein paar Minuten danach ist alles aktuell.
+
 ## Was sie prüft (Auswahl)
 
 | Bereich | Beispiele |

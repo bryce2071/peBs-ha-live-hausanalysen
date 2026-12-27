@@ -532,6 +532,7 @@ def installieren() -> None:
     _modul("homeassistant.helpers.typing", ConfigType=dict)
     _modul("homeassistant.helpers.dispatcher", async_dispatcher_send=async_dispatcher_send,
            async_dispatcher_connect=async_dispatcher_connect)
+    _modul("homeassistant.helpers.start", async_at_started=lambda hass, aktion: (aktion(hass), lambda: None)[1])
     _modul("homeassistant.helpers.event", async_call_later=async_call_later,
            async_track_time_change=lambda *a, **k: (lambda: None), async_track_time_interval=async_track_time_interval,
            async_track_point_in_time=async_track_point_in_time,
