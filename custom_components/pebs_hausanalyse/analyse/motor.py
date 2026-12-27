@@ -67,6 +67,8 @@ def _antworten_anwenden(D: Daten, ergebnisse: list[Bereich]) -> list[str]:
             if not a or a.get("art") not in ANTWORT_ARTEN:
                 continue
             antwort: dict[str, Any] = {k: a.get(k) for k in ("art", "notiz", "zeit")}
+            if a.get("von"):  # ab 1.23.0: von Claude abgehakt
+                antwort["von"] = a["von"]
             if a["art"] == "gewollt":
                 antwort["stufe_vorher"] = x.stufe
                 x.stufe = "ok"

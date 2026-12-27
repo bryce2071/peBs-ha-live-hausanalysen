@@ -291,8 +291,22 @@ class Analyse:
     def geraete_liste(self):
         return [("kuehlschrank", "Kühlschrank")]
 
-    async def async_beantworten(self, bid, antwort, notiz):
-        self.aufrufe.append(("beantworten", bid, antwort, notiz))
+    async def async_beantworten(self, bid, antwort, notiz, *, von="", auftrag="", frueher=None):
+        self.aufrufe.append(("beantworten", bid, antwort, notiz) + ((von, auftrag) if von else ())
+                            + ((frueher,) if frueher else ()))
+        antworten = self.zustand.setdefault("antworten", {})
+        if antwort == "zuruecksetzen":
+            antworten.pop(bid, None)
+            if (frueher or {}).get("notiz"):
+                antworten[bid] = {"art": "notiz", "notiz": frueher["notiz"]}
+        else:
+            antworten[bid] = {"art": antwort, "notiz": notiz or "", **({"von": von, "auftrag": auftrag} if von else {})}
+        for b in [*self._alle, *[x for g in self.ergebnis["bereiche"].values() for x in g.get("befunde") or []]]:
+            if b["id"] == bid:  # wie der Motor: Antwort am Befund (ohne Notiz-only nichts)
+                if bid in antworten:
+                    b["antwort"] = dict(antworten[bid])
+                else:
+                    b.pop("antwort", None)
 
     async def async_ausblenden(self, bid, tage):
         self.aufrufe.append(("ausblenden", bid, tage))
@@ -373,7 +387,7 @@ async def test_sofort_ueber_den_assistenten():
     assert geholt["geraete"] == [{"key": "kuehlschrank", "name": "Kühlschrank", "angaben": {"hersteller_modell": "Bosch"}}]
     assert geholt["auftraege"][0]["befund"]["id"] == BEFUND["id"] and geholt["auftraege"][1]["bezug"]["art"] == "bereich"
     assert geholt["wochentag"] == "Dienstag" and geholt["hinweis"]
-    erg = r.async_antwort_speichern({"auftrag": r.liste[0]["id"], "antwort": "Der Netzzähler misst zu wenig.",
+    erg = await r.async_antwort_speichern({"auftrag": r.liste[0]["id"], "antwort": "Der Netzzähler misst zu wenig.",
                                      "vorschlaege": [{"art": "befund", "befund": BEFUND["id"], "antwort": "gewollt"}],
                                      "quellen": [{"titel": "Netzbezug", "entitaet": "sensor.netz"}]})
     assert erg == {"ok": True}
@@ -381,8 +395,8 @@ async def test_sofort_ueber_den_assistenten():
     assert rueckfragen.zaehler(r.liste) == {"offen": 1, "neu": 1}
     assert ha_attrappe.Store.gespeichert[f"pebs_hausanalyse.{a.entry.entry_id}.rueckfragen"]["auftraege"][0]["antwort"]
     # Fehler gehen verständlich an die Aufgabe zurück
-    assert not r.async_antwort_speichern({"auftrag": "hgibtsnicht", "antwort": "x"})["ok"]
-    erg = r.async_antwort_speichern({"auftrag": r.liste[1]["id"], "antwort": "x",
+    assert not (await r.async_antwort_speichern({"auftrag": "hgibtsnicht", "antwort": "x"}))["ok"]
+    erg = await r.async_antwort_speichern({"auftrag": r.liste[1]["id"], "antwort": "x",
                                      "vorschlaege": [{"art": "einstellung", "feld": "netz_bezug", "wert": "sensor.weg"}]})
     assert not erg["ok"] and "gibt es in Home Assistant nicht" in erg["fehler"]
     # gelesen: kein neuer Stand (die Karte muss nicht neu laden), Zähler sinkt
@@ -447,7 +461,7 @@ async def test_karte_aktionen_und_vorschlaege():
     # beantwortete Rückfrage mit allen Arten von Vorschlägen
     await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Was tun?"})
     x = r.liste[0]
-    assert r.async_antwort_speichern({"auftrag": x["id"], "antwort": "So.", "vorschlaege": [
+    assert await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "So.", "vorschlaege": [
         {"art": "befund", "befund": BEFUND["id"], "antwort": "geaendert", "notiz": "Zähler getauscht"},
         {"art": "ausblenden", "befund": VERSTECKT["id"], "tage": 3},
         {"art": "geraet", "geraet": "kuehlschrank", "felder": {"etikett_kwh": 150}},
@@ -487,3 +501,46 @@ async def test_daten_lesen_dienst():
     assert leer["ok"] and not leer["zeilen"] and "vorhanden: stunde, tag" in leer["hinweis"]
     erg = r.daten_lesen({"entitaet": "binary_sensor.fenster_bad", "aufloesung": "verlauf", "von": "2026-12-07"})
     assert erg["art"] == "zustand" and "einheit" not in erg and len(erg["zeilen"]) == 3
+
+
+async def test_claude_hakt_befund_ab():
+    """Ab 1.23.0: Feld erledigt in auftrag_speichern – Claude beantwortet den Befund der Rückfrage („So gewollt“ bzw.
+    „Geändert“), eine Notiz von davor bleibt; „Rückgängig“ nur, solange es so steht."""
+    hass, a, r, starts, status = _aufbau(token=False)
+    await r.async_laden()
+    a.zustand["antworten"] = {BEFUND["id"]: {"art": "notiz", "notiz": "Wallbox hängt am Unterzähler"}}
+    await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Das ist Absicht, passt so."})
+    x = r.liste[-1]
+    geholt = await r.async_offene({"max": 5})
+    k = next(y for y in geholt["auftraege"] if y["auftrag"] == x["id"])
+    assert k["abhaken"] == {"was": f"Befund „{BEFUND['titel']}“", "erledigt": ["gewollt", "geaendert"]}
+    assert geholt["erledigt_anleitung"] == rueckfragen.ERLEDIGT_ANLEITUNG
+    assert not (await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "x", "erledigt": "notiz"}))["ok"]
+    erg = await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "Alles klar – dann ist das so gewollt.",
+                                           "erledigt": True})
+    assert erg == {"ok": True, "erledigt": {"ok": True, "text": f"Befund „{BEFUND['titel']}“: So gewollt"}}
+    notiz = "Wallbox hängt am Unterzähler\nVon Claude abgehakt – deine Antwort: Das ist Absicht, passt so."
+    assert a.aufrufe[-1] == ("beantworten", BEFUND["id"], "gewollt", notiz, "claude", x["id"])
+    assert x["erledigt"]["frueher"] == {"notiz": "Wallbox hängt am Unterzähler"} and x["status"] == "beantwortet"
+    # schon beantwortet → nichts mehr abzuhaken
+    await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Und sonst?"})
+    y = r.liste[-1]
+    geholt = await r.async_offene({"max": 5})
+    assert "abhaken" not in next(z for z in geholt["auftraege"] if z["auftrag"] == y["id"])
+    erg = await r.async_antwort_speichern({"auftrag": y["id"], "antwort": "Nichts weiter.", "erledigt": "geaendert"})
+    assert erg["ok"] and not erg["erledigt"]["ok"]
+    # Rückgängig: die Notiz von davor bleibt; zweimal geht nicht
+    assert (await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": x["id"]}))["ok"]
+    assert a.zustand["antworten"][BEFUND["id"]] == {"art": "notiz", "notiz": "Wallbox hängt am Unterzähler"}
+    with pytest.raises(ServiceValidationError):
+        await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": x["id"]})
+    # von Hand beantwortet → nichts zurücknehmen
+    await r.async_auftrag({"befund_id": BEFUND["id"], "text": "Hab den Zähler getauscht."})
+    z = r.liste[-1]
+    await r.async_offene({"max": 5})
+    await r.async_antwort_speichern({"auftrag": z["id"], "antwort": "Gut.", "erledigt": "geaendert"})
+    await a.async_beantworten(BEFUND["id"], "gewollt", "selbst")
+    with pytest.raises(ServiceValidationError):
+        await r.async_auftrag({"aktion": "erledigt_zurueck", "auftrag": z["id"]})
+    assert rueckfragen.abhaken_befund({"bezug": {"art": "bereich", "id": "strom"}}, a.ergebnis, a.alle_befunde) is None
+    r.async_stop()

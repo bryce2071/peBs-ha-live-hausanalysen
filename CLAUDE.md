@@ -181,3 +181,23 @@ Tests: `python -m pytest -q tests`.
   unter `antwort:<Ort>:<id>`, Meldung direkt unter der Rückfrage. Gesendet über `_rfFragen` (`data-auf`/`data-ort`)
   als neue Rückfrage zum selben Bezug; Claude bekommt die letzten Fragen und Antworten dazu als `frueher`. Hilfe in
   `_hilfeRueckfragen` und `_hilfeAllgemein`; Test in `tests/karte_test.js` („Antworten: …“).
+
+## Claude hakt Befunde ab (ab 1.23.0, eigene Rückfragen)
+
+- Wunsch des Nutzers (20./27.12.2026): Rückfragen und Einträge in anderen Bereichen soll Claude selbst als erledigt
+  markieren, nicht er. Hier ohne `eintrag_erledigt` (die Rückfragen laufen nicht über den peBs Assistenten): Claude
+  speichert mit `auftrag_speichern` zusätzlich `"erledigt": "gewollt" | "geaendert"` (true = gewollt;
+  `rueckfragen.antwort_pruefen`).
+- Wann: `rueckfragen.abhaken_befund` – Rückfrage zu einem Befund, der gerade besteht (`befund_finden`, auch
+  ausgeblendet) und noch keine Antwort „gewollt“/„geaendert“ hat. `frage_kontext` gibt dann `abhaken` (was, erledigt),
+  `async_offene` die Regeln `ERLEDIGT_ANLEITUNG` als `erledigt_anleitung` (Arbeitsanweisung des Assistenten: „Für alle
+  Rückfragen“ lässt `erledigt_anleitung` als Ausnahme zu).
+- `auftraege.async_antwort_speichern` ist seit 1.23.0 async: erst die Antwort prüfen und speichern, dann `_abhaken` →
+  `koordinator.async_beantworten(…, von="claude", auftrag=…)` mit der Notiz „Von Claude abgehakt – deine Antwort: …“
+  (eine Notiz davor bleibt vorne); `motor` reicht `von` an `x.antwort` weiter. Ergebnis in `a["erledigt"]` (ok, text,
+  befund, antwort, frueher, zeit), an Claude nur ok/text; ohne offenen Befund zählt die Antwort trotzdem.
+- „Rückgängig“: Dienst `auftrag` mit `aktion: erledigt_zurueck` (`_erledigt_zurueck`) – nur, solange die Antwort noch
+  `von`/`auftrag` trägt; `async_beantworten(…, "zuruecksetzen", frueher=…)` stellt eine Notiz von davor wieder her.
+  Beides meldet über `verbund.meldung` wie eine eigene Antwort an die Zentrale.
+- Karte: `_rfErledigtHtml` unter der Antwort (Aktion `rf_erledigt_zurueck`), Zeile „Von Claude abgehakt: …“ im geteilten
+  Text, Hilfe „Claude hakt mit ab (neu in 1.23)“. Test: `test_claude_hakt_befund_ab`.

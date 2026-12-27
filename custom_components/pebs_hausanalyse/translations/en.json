@@ -267,7 +267,8 @@
         "entfernen": "Remove",
         "gelesen": "Mark as read",
         "uebernehmen": "Apply suggestion",
-        "aufgabe": "Remember task"
+        "aufgabe": "Remember task",
+        "erledigt_zurueck": "Undo tick-off"
       }
     },
     "auftrag_wann": {
@@ -493,6 +494,10 @@
         "quellen": {
           "name": "Sources",
           "description": "List with titel and url or entitaet."
+        },
+        "erledigt": {
+          "name": "Done",
+          "description": "From 1.23.0: tick off the finding of the question right away – “gewollt” (intended) or “geaendert” (changed); only for a finding without an answer, otherwise leave out."
         }
       }
     },

@@ -24,6 +24,20 @@ FERTIG = ("beantwortet", "abgebrochen", "fehler")
 BEZUG_ARTEN = ("befund", "bereich", "allgemein")
 BEFUND_ANTWORTEN = ("gewollt", "geaendert", "notiz")
 ANTWORT_TEXT = {"gewollt": "So gewollt", "geaendert": "Geändert", "notiz": "Notiz"}
+# Ab 1.23.0: Claude darf einen Befund zur Rückfrage selbst abhaken (Feld „erledigt“ in auftrag_speichern)
+ERLEDIGT_ANTWORTEN = ("gewollt", "geaendert")
+ERLEDIGT_ANLEITUNG = (
+    "Abhaken – nur bei Rückfragen, bei denen abhaken mitkommt (die Frage gehört zu einem Befund ohne Antwort): "
+    "pebs_hausanalyse.auftrag_speichern zusätzlich mit \"erledigt\": \"gewollt\", wenn die Frage klar sagt, dass der "
+    "Befund für ihn in Ordnung oder so gewollt ist („passt so“, „ist ok“, „hab ich gesehen“, „ist Absicht“, „hak das "
+    "ab“), bzw. \"geaendert\", wenn er schreibt, dass er es schon geändert hat. Nicht bei einer offenen Frage, bei "
+    "Zweifel („mal sehen“, „muss ich noch prüfen“) oder wenn er erst selbst etwas tun will – dann in der antwort sagen, "
+    "was noch zu tun ist. Abhaken heißt nur, dass der Befund beantwortet ist (gewollt: grün, geändert: 12 Stunden "
+    "ausgeblendet) – nichts schalten oder einstellen; Änderungen an Einstellungen und Geräten bleiben Vorschläge. Einen "
+    "vorschlag mit art befund für denselben Befund braucht es dann nicht. Die Karte zeigt unter deiner antwort, was "
+    "abgehakt wurde, mit „Rückgängig“. Die antwort trotzdem schreiben, kurz (z. B. „Alles klar – dann ist das so "
+    "gewollt.“), aber nicht schreiben, dass schon abgehakt ist."
+)
 VORSCHLAG_ARTEN = ("befund", "ausblenden", "geraet", "einstellung")
 GERAET_FELD_TEXT = {"hersteller_modell": "Hersteller und Modell", "art": "Art", "klasse": "Effizienzklasse",
                     "baujahr": "Baujahr", "etikett_kwh": "Verbrauch laut Energielabel", "notiz": "Notiz"}
@@ -594,7 +608,31 @@ def antwort_pruefen(roh: Any, *, befunde: dict[str, str], geraete: dict[str, str
             quellen.append({"titel": titel or name(eid), "entitaet": eid})
         elif titel:
             quellen.append({"titel": titel})
-    return {"antwort": antwort, "vorschlaege": vorschlaege, "quellen": quellen}, fehler
+    erledigt = roh.get("erledigt") if isinstance(roh, dict) else None
+    if erledigt is True:  # wie beim peBs Assistenten: true heißt „in Ordnung“
+        erledigt = "gewollt"
+    erledigt = str(erledigt or "").strip().lower() if erledigt not in (None, False) else ""
+    if erledigt in ("false", "nein", "no", "none"):
+        erledigt = ""
+    if erledigt and erledigt not in ERLEDIGT_ANTWORTEN:
+        fehler.append(f"erledigt „{erledigt}“ – erlaubt: {', '.join(ERLEDIGT_ANTWORTEN)} (oder weglassen).")
+    sauber: dict[str, Any] = {"antwort": antwort, "vorschlaege": vorschlaege, "quellen": quellen}
+    if erledigt:
+        sauber["erledigt"] = erledigt
+    return sauber, fehler
+
+
+def abhaken_befund(a: dict[str, Any], ergebnis: dict[str, Any], alle: list[dict[str, Any]]
+                   ) -> dict[str, Any] | None:
+    """Ab 1.23.0: der Befund, den Claude zu dieser Rückfrage abhaken darf – er besteht gerade und hat noch keine
+    Antwort „gewollt“ bzw. „geändert“ (eine Notiz zählt nicht). None, wenn es nichts abzuhaken gibt."""
+    bezug = a.get("bezug") or {}
+    if bezug.get("art") != "befund":
+        return None
+    b, _angezeigt = befund_finden(str(bezug.get("id") or ""), ergebnis, alle)
+    if b is None or (b.get("antwort") or {}).get("art") in ERLEDIGT_ANTWORTEN:
+        return None
+    return {"befund": b["id"], "titel": b.get("titel") or bezug.get("titel") or ""}
 
 
 # ---------------------------------------------------------------- Zusammenhang für die Claude-Aufgabe
@@ -706,6 +744,9 @@ def frage_kontext(a: dict[str, Any], ergebnis: dict[str, Any], alle: list[dict[s
             k["befund"] = befund_kontext(b)
             if not angezeigt:
                 k["befund"]["angezeigt"] = False
+            ab = abhaken_befund(a, ergebnis, alle)
+            if ab:  # ab 1.23.0: Regeln in erledigt_anleitung
+                k["abhaken"] = {"was": f"Befund „{ab['titel']}“", "erledigt": list(ERLEDIGT_ANTWORTEN)}
         else:
             k["hinweis"] = ("Dieser Befund besteht gerade nicht mehr (inzwischen erledigt oder geändert) – sein "
                             "Verlauf steht in befund_verlauf.")

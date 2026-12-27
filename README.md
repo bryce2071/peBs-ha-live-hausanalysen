@@ -158,7 +158,8 @@ Rückfragen an Claude: `pebs_hausanalyse.auftrag` (Karte: neu, abbrechen, entfer
 `pebs_hausanalyse.rueckfragen` (Karte: alle Rückfragen und der Stand des Assistenten), für die Claude-Aufgabe
 `pebs_hausanalyse.offene_auftraege` (fällige Rückfragen mit Zusammenhang; mit `nur_anzahl` nur die Zahl),
 `pebs_hausanalyse.daten_lesen` (Werte einer Entität, nur lesen) und `pebs_hausanalyse.auftrag_speichern` (Antwort mit
-Vorschlägen und Quellen).
+Vorschlägen und Quellen; ab 1.23.0 mit `erledigt` – `gewollt` oder `geaendert` – beantwortet Claude den Befund der
+Rückfrage gleich selbst, „Rückgängig“ in der Karte über `auftrag` mit `aktion: erledigt_zurueck`).
 
 ## So arbeitet die Integration
 

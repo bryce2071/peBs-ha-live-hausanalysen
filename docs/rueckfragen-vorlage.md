@@ -73,3 +73,6 @@ Speichern: `pebs_hausanalyse.auftrag_speichern {"auftrag": "<h…>", "antwort": 
     einstellungen (Entität, Liste von Entitäten, Zahl im erlaubten bereich, true/false oder eine der optionen); nur
     Entitäten, die es gibt und deren Domain in domains steht. Die Integration startet danach neu.
 - quellen (optional, höchstens 10): `{"titel": "…", "url": "https://…"}` oder `{"titel": "…", "entitaet": "sensor.…"}`.
+- Ab 1.23.0 kann Claude den Befund der Rückfrage gleich abhaken (`"erledigt": "gewollt" | "geaendert"`). Die Regeln
+  kommen mit `offene_auftraege` als `erledigt_anleitung` (nur, wenn ein Auftrag `abhaken` hat) – im Schritt oben steht
+  dafür nichts; „Für alle Rückfragen“ der Arbeitsanweisung lässt `erledigt_anleitung` als Ausnahme zu.

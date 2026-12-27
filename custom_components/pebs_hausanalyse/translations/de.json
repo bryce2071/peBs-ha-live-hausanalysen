@@ -295,7 +295,8 @@
         "entfernen": "Entfernen",
         "gelesen": "Als gelesen markieren",
         "uebernehmen": "Vorschlag übernehmen",
-        "aufgabe": "Aufgabe merken"
+        "aufgabe": "Aufgabe merken",
+        "erledigt_zurueck": "Abhaken zurücknehmen"
       }
     },
     "auftrag_wann": {
@@ -521,6 +522,10 @@
         "quellen": {
           "name": "Quellen",
           "description": "Liste mit titel und url oder entitaet."
+        },
+        "erledigt": {
+          "name": "Erledigt",
+          "description": "Ab 1.23.0: den Befund der Rückfrage gleich abhaken – „gewollt“ (So gewollt) oder „geaendert“ (Geändert); nur bei einem Befund ohne Antwort, sonst weglassen."
         }
       }
     },

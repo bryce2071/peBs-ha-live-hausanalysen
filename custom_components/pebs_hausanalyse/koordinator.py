@@ -524,13 +524,22 @@ class Hausanalyse:
                     return b
         return None
 
-    async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None) -> dict[str, Any]:
-        """Antwort auf einen Befund: gewollt, geaendert, notiz (nur Text) oder zuruecksetzen."""
+    async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None, *, von: str = "",
+                                auftrag: str = "", frueher: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Antwort auf einen Befund: gewollt, geaendert, notiz (nur Text) oder zuruecksetzen. von/auftrag (ab 1.23.0):
+        von Claude abgehakt (Feld erledigt in auftrag_speichern); frueher: die Notiz davor – beim Zurücksetzen nach
+        „Rückgängig“ bleibt sie stehen."""
         antworten = dict(self.zustand.get("antworten") or {})
         vorher = antworten.get(befund_id)
         titel = (self._befund(befund_id) or {}).get("titel") or (vorher or {}).get("titel") or ""
         if antwort == "zuruecksetzen":
             antworten.pop(befund_id, None)
+            if (frueher or {}).get("notiz"):
+                befund = self._befund(befund_id) or {}
+                jetzt = dt_util.now()
+                antworten[befund_id] = {"art": "notiz", "notiz": str(frueher["notiz"])[:1000],
+                                        "zeit": jetzt.isoformat(), "tag": jetzt.date().isoformat(),
+                                        "titel": befund.get("titel") or titel, "text": befund.get("text") or ""}
         else:
             befund = self._befund(befund_id) or {}
             alt = antworten.get(befund_id) or {}
@@ -543,6 +552,8 @@ class Hausanalyse:
                 "titel": befund.get("titel") or alt.get("titel") or "",
                 "text": befund.get("text") or alt.get("text") or "",
             }
+            if von:
+                antworten[befund_id].update(von=von, auftrag=auftrag[:40])
         self.zustand["antworten"] = antworten
         self._speichern()
         self._verbund_melden(verbund.meldung(befund_id, antwort, vorher, titel))

@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.22.0";
+  const VERSION = "1.23.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -2867,6 +2867,7 @@
         "<b>Vorschläge</b> unter einer Antwort übernimmst du mit „Übernehmen“: einen Befund beantworten (so gewollt, geändert, Notiz) oder ein paar Tage ausblenden, Gerätedaten eintragen (z. B. Verbrauch laut Energielabel) oder eine Einstellung der Integration ändern – dafür startet die Hausanalyse neu.",
         "Ungelesene Antworten sind grün markiert: „neue Antwort“ am Befund, die Zahl am Bereich und hier oben. Gelesen ist eine Antwort, sobald sie aufgeklappt zu sehen ist; bis zum Neuladen der Seite bleibt sie grün umrandet.",
         "Jede Antwort lässt sich <b>kopieren</b>, <b>teilen</b> (an eine App, z. B. WhatsApp oder E-Mail – in der Android-App von Home Assistant dort „Nur einmal“ wählen) und <b>als Aufgabe</b> in peBs Familienaufgaben anlegen (Tag #Haus); darunter steht dann ein Link zur Aufgabe.",
+        "<b>Claude hakt mit ab (neu in 1.23):</b> Fragst du Claude zu einem Befund und schreibst, dass er so gewollt ist („passt so“, „ist Absicht“) oder dass du es schon geändert hast, beantwortet Claude den Befund selbst mit „So gewollt“ bzw. „Geändert“ – unter der Antwort steht „Von Claude abgehakt: …“ mit „Rückgängig“; am Befund steht deine Antwort als Notiz. Einstellungen und Geräte ändert Claude nie – das bleiben Vorschläge zum Übernehmen.",
         "<b>Claude antworten (neu in 1.18):</b> Unter der neuesten Antwort von Claude – allgemein, zu einem Bereich, einem Befund oder zur Messung – steht <b>Antworten</b>. Das Feld öffnet sich genau dort, auch hier oben in der Liste, ohne irgendwo anders hinzuspringen. Deine Antwort geht als neue Rückfrage zum selben Thema, und Claude sieht dabei die Frage und seine Antwort davor.",
         "„Abbrechen“ nimmt eine offene Rückfrage zurück, „Entfernen“ löscht eine erledigte. Antworten bleiben gespeichert, je Befund bzw. Bereich die letzten 20.",
       ]);
@@ -3385,7 +3386,7 @@
         const aufgaben = (x.aufgaben || []).map((t) => `<div class="klein a-aufgabe"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>`
           + `<span>Als Aufgabe angelegt: <a href="${esc(this._faLink(t.id))}" data-aktion="rf_aufgabe_oeffnen" data-id="${esc(t.id)}" title="In peBs Familienaufgaben öffnen">${esc(t.titel || "öffnen")}</a></span></div>`).join("");
         html += `<div class="a-antwort"><ha-icon icon="mdi:robot-outline"></ha-icon><div><div class="antwort-text">${mehrzeilig(x.antwort)}</div>`
-          + `${quellen ? `<div class="quellen">Quellen: ${quellen}</div>` : ""}${vorschlaege}${aufgaben}</div></div>`;
+          + `${quellen ? `<div class="quellen">Quellen: ${quellen}</div>` : ""}${this._rfErledigtHtml(x)}${vorschlaege}${aufgaben}</div></div>`;
       }
       // dieselbe Rückfrage steht oben in der Liste und beim Bereich bzw. Befund: das Feld nur dort, wo getippt wurde
       const platz = mitBezug ? "oben" : ort || "b";
@@ -3400,6 +3401,16 @@
         + `data-aktion="${offen ? "rf_abbrechen" : "rf_entfernen"}" data-auftrag="${esc(x.id)}">${offen ? "Abbrechen" : "Entfernen"}</button></div>`
         + `${antworten && auf ? this._rfAntwortFormHtml(x, platz) : ""}${meldung}</div>`;
       return html;
+    }
+
+    /** Ab 1.23: Claude hat den Befund der Rückfrage abgehakt (Feld erledigt) – mit „Rückgängig“, solange es so steht. */
+    _rfErledigtHtml(x) {
+      const e = x.erledigt;
+      if (!e) return "";
+      if (!e.ok) return `<div class="klein a-aufgabe"><ha-icon icon="mdi:information-outline"></ha-icon><span>${esc(e.text || "Nicht abgehakt.")}</span></div>`;
+      if (e.zurueck) return `<div class="klein a-aufgabe"><ha-icon icon="mdi:undo"></ha-icon><span>Abhaken zurückgenommen ${esc(zeitText(e.zurueck))} – ${esc(e.text)}</span></div>`;
+      return `<div class="klein a-aufgabe"><ha-icon icon="mdi:check-circle-outline"></ha-icon><span>Von Claude abgehakt: ${esc(e.text)}</span>`
+        + ` <button data-aktion="rf_erledigt_zurueck" data-auftrag="${esc(x.id)}" title="Den Befund wieder öffnen">Rückgängig</button></div>`;
     }
 
     /** „Antworten“ nur unter der neuesten Rückfrage zum selben Bezug, wenn sie beantwortet ist – kommt danach schon eine
@@ -3467,6 +3478,7 @@
       }
       z.push("", `Frage${notiz && x.erstellt ? ` (${datumUhr(x.erstellt)})` : ""}:`, x.text || "");
       z.push("", `Antwort von Claude${x.beantwortet ? ` (${datumUhr(x.beantwortet)})` : ""}:`, x.antwort || "");
+      if (x.erledigt && x.erledigt.ok && !x.erledigt.zurueck) z.push("", `Von Claude abgehakt: ${x.erledigt.text}`);
       if (notiz) for (const v of x.vorschlaege || []) z.push("", `Vorschlag${v.uebernommen ? " (übernommen)" : ""}: ${v.text}`);
       const quellen = this._quellenText(x);
       if (quellen.length) z.push("", "Quellen:", ...quellen.map((q) => `• ${q}`));
@@ -3687,7 +3699,7 @@
       if (aktion === "rf_kopieren") return this._antwortKopieren(el, x);
       if (aktion === "rf_teilen") return this._antwortTeilen(el, x);
       if (aktion === "rf_aufgabe") return this._alsAufgabe(el, x);
-      const art = { rf_abbrechen: "abbrechen", rf_entfernen: "entfernen", rf_uebernehmen: "uebernehmen" }[aktion];
+      const art = { rf_abbrechen: "abbrechen", rf_entfernen: "entfernen", rf_uebernehmen: "uebernehmen", rf_erledigt_zurueck: "erledigt_zurueck" }[aktion];
       if (!art) return undefined;
       const daten = { aktion: art, auftrag: x.id };
       if (art === "uebernehmen") {
@@ -3700,6 +3712,7 @@
       const r = await this._rfDienst(daten);
       el.disabled = false;
       if (r && art === "uebernehmen") this._rfMeldungZeigen(bezugKey(x.bezug), r.hinweis || "Übernommen.");
+      if (r && art === "erledigt_zurueck") this._rfMeldungZeigen(bezugKey(x.bezug), r.text || "Der Befund ist wieder offen.");
       await this._rfLaden();
       return undefined;
     }

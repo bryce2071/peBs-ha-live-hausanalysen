@@ -172,6 +172,7 @@ auftrag:
             - gelesen
             - uebernehmen
             - aufgabe
+            - erledigt_zurueck
     befund_id:
       example: strom.netz_wallbox
       selector:
@@ -265,6 +266,10 @@ auftrag_speichern:
     quellen:
       selector:
         object:
+    erledigt:
+      example: gewollt
+      selector:
+        text:
 
 daten_lesen:
   fields:

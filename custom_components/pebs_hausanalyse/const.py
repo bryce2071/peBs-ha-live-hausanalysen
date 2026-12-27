@@ -8,7 +8,7 @@ from typing import Any
 DOMAIN = "pebs_hausanalyse"
 NAME = "peBs Hausanalyse Live"
 GERAET = "Hausanalyse Live"
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 REPO = "https://github.com/bryce2071/peBs-hausanalyse-live-ha"
 
 # Karte (wird von der Integration ausgeliefert und auf allen Dashboards geladen)
@@ -53,7 +53,7 @@ DIENST_RUECKFRAGEN = "rueckfragen"  # Karte: alle Rückfragen mit Stand des Assi
 DIENST_OFFENE_AUFTRAEGE = "offene_auftraege"  # Claude-Aufgabe: fällige Rückfragen mit allem Zusammenhang
 DIENST_AUFTRAG_SPEICHERN = "auftrag_speichern"  # Claude-Aufgabe: Antwort mit Vorschlägen und Quellen speichern
 DIENST_DATEN_LESEN = "daten_lesen"  # Claude-Aufgabe: Messwerte und Zählerstände der Hausanalyse lesen (nur lesen)
-AUFTRAG_AKTIONEN = ("neu", "abbrechen", "entfernen", "gelesen", "uebernehmen", "aufgabe")
+AUFTRAG_AKTIONEN = ("neu", "abbrechen", "entfernen", "gelesen", "uebernehmen", "aufgabe", "erledigt_zurueck")
 SIGNAL_RUECKFRAGEN = f"{DOMAIN}_rueckfragen"  # Rückfragen geändert – nur der Status-Sensor schreibt neu
 ASSISTENT_DOMAIN = "pebs_assistent"
 ASSISTENT_STARTEN = "claude_starten"  # ab peBs Assistent 1.4.0: Start mit Sammelpause, nach laufendem Lauf, Grenze

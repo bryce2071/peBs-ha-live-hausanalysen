@@ -112,6 +112,7 @@ SCHEMA_OFFENE_AUFTRAEGE = vol.Schema({
 SCHEMA_AUFTRAG_SPEICHERN = vol.Schema({
     vol.Required("auftrag"): cv.string, vol.Optional("antwort"): vol.Any(None, str),
     vol.Optional("vorschlaege"): vol.Any(None, list), vol.Optional("quellen"): vol.Any(None, list),
+    vol.Optional("erledigt"): vol.Any(None, bool, str),  # ab 1.23.0: Befund gleich abhaken (gewollt | geaendert)
 }, extra=vol.REMOVE_EXTRA)
 SCHEMA_DATEN_LESEN = vol.Schema({
     vol.Optional("entitaet"): cv.string, vol.Optional("feld"): cv.string, vol.Optional("aufloesung"): cv.string,
@@ -172,7 +173,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return await _analyse(hass).rueckfragen.async_offene(dict(call.data))
 
     async def _auftrag_speichern(call: ServiceCall) -> ServiceResponse:
-        return _analyse(hass).rueckfragen.async_antwort_speichern(dict(call.data))
+        return await _analyse(hass).rueckfragen.async_antwort_speichern(dict(call.data))
 
     async def _daten_lesen(call: ServiceCall) -> ServiceResponse:
         return _analyse(hass).rueckfragen.daten_lesen(dict(call.data))
