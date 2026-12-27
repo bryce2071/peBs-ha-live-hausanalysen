@@ -8,6 +8,8 @@ Domain `pebs_hausanalyse`, Karte `custom:hausanalyse-karte`.
 - Bereiche: Wärmepumpe, Räume/Heizung, Strom, PV und Akku, Wallbox/E-Auto, Geräte, Licht, Fenster, Messwerte.
 - Befunde mit Begründung, Tipp und Kosten; ausblenden, beantworten, Verlauf.
 - Geführte Heizkörper-Messung mit Anlegefühlern, Typenschild-Fotos je Gerät, Rückfragen an Claude.
+- Wärmepumpe genauer: Abgleich der Strommessungen mit dem Netzzähler, Plausibilität der Wärmemengen, COP jetzt und
+  Effizienz je Kelvin Vorlauf aus Durchfluss × Spreizung mit Glykol (ab 1.8.0, siehe unten).
 
 ## Thema → Datei
 
@@ -21,7 +23,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Statistik, Verlauf, Zustände aus Home Assistant | `datenquellen.py` | `alles_holen`, `statistik`, `verlauf` |
 | Alle Analysen zusammenführen, Gesamtstatus | `analyse/motor.py` | `analysieren`, `_antworten_anwenden` |
 | Datenmodell, Befund, Bereich, Rechenhilfen | `analyse/basis.py` | `Daten`, `Befund`, `Bereich` |
-| Wärmepumpe | `analyse/waermepumpe.py`, `analyse/wp_messung.py` | `analysieren`, `cop_grenze`, `effizienz_je_kelvin` |
+| Wärmepumpe, Netzabgleich, Durchfluss × Spreizung | `analyse/waermepumpe.py`, `analyse/wp_messung.py` | `analysieren`, `_messung_kennzahlen`, `_waerme_pruefen`, `netz_abgleich`, `cop_grenze`, `effizienz_je_kelvin` |
 | COP-Verlauf (Schätzung der Steuerung) | `analyse/wp_cop.py`, Karte | `verlauf`, `ergaenzen`, `_copVerlaufHtml`, `copPunkte` |
 | Räume, Heizkörper, Thermostate | `analyse/raeume.py` | `raum_ist`, `raum_soll` |
 | Heizkörper-Messung | `analyse/messung.py` | `plan_erstellen`, `schritt`, `bewerten`, `ansicht` |
@@ -162,6 +164,47 @@ Tests: `python -m pytest -q tests`.
   (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
 - Hier: `zuTun`/`zahlChip` (Störungen + Warnungen, `sensor.hausanalyse_befunde` Attribut `anzahl`), Aufteilung `.g-summe`
   über den Bereichen, `details.bereich.mit-zahl` und `details.befund.zaehlt`.
+
+## Wärmepumpe genauer gemessen (ab 1.8.0)
+
+- Einstellungen im Abschnitt `waermepumpe`: `wp_volumenstrom` (ISG „Volumenstrom WP1“, erkannt an `_volume_stream_wp\d$`),
+  `wp_inverter` (ISG „Inverter Aufnahmeleistung“: Plattform `stiebel_eltron_isg`, Klasse `power`, „inverter“ im Namen – kein
+  Zähler), `waermetraeger` (Feldart `auswahl`: `wasser`, `propylenglykol`, `ethylenglykol` – `SelectSelector` mit
+  `translation_key`, Texte unter `selector.waermetraeger` in den Übersetzungen) und `glykol_anteil` (Volumen-%, Standard 30).
+- Daten: 5-Minuten-Mittel der letzten 8 Tage (`FUENF`, `FUENF_LISTEN` in `datenquellen.py`: Volumenstrom, Inverter, Zähler
+  `wp_leistung`, `netz_leistung`, `wallbox_leistung`, `akku_soc`, `aussentemp`, `pv_leistung`). Leistungen kommen in W
+  (`EINHEITEN`), Volumenströme in L/min.
+- `analyse/wp_messung.py`:
+  - `slots`: 5-Minuten-Abschnitte mit Betriebsart (heizen, warmwasser, abtauen, aus, wechsel – aus dem Verlauf von
+    Verdichter, Warmwasser und Abtauen). Wärme = V̇ · ρ·c · (Vorlauf − Rücklauf), ρ·c von Wasser 4,15 kJ/(L·K) mal
+    `traeger_faktor` (Tabelle `GLYKOL`, Richtwerte bei 40 °C, z. B. Propylenglykol 30 % → 0,96).
+  - `netz_abgleich`: Änderung des Netzbezugs von Abschnitt zu Abschnitt gegen die Änderung laut Zähler bzw. Steuerung – nur
+    ohne PV, ohne Autoladen, mit Netzbezug und ruhigem Akku. `bestaetigt`: Faktor 0,8–1,2 und R² ≥ 0,4; `widerlegt`: R² ≥ 0,4,
+    Faktor außerhalb.
+  - `bilanz` (7 Tage): Wärme aus Durchfluss und laut Steuerung, Strom laut Zähler und Steuerung, Grenze mit der Wärme gewichtet.
+  - `cop_grenze`: 60 % der Carnot-Arbeitszahl (Verflüssigung 3 K über dem Vorlauf, Verdampfung 6 K unter der Außenluft bzw.
+    −3 °C bei Sole); plausibel bis zum 1,15-Fachen (`PLAUSIBEL_SPIELRAUM`).
+  - `effizienz_je_kelvin`: ln(Arbeitszahl) über Vorlauf – und Außentemperatur, wenn sie mindestens 2 K streut – aus ruhigen
+    Heizabschnitten (ohne Abtauen, Warmwasser und die Minuten danach). Mindestens 96 Abschnitte, Vorlauf streut ≥ 4 K,
+    Steigung über 2 Standardfehlern, Ergebnis 0,3–6 % je K. Strom: der vom Netzzähler bestätigte. Tabelle je 5-K-Stufe,
+    relativ zur häufigsten Stufe, auf die mittlere Außentemperatur umgerechnet (ab 1.8.1).
+  - `jetzt`: Wärmeleistung jetzt und „COP jetzt (geschätzt)“ = Wärme ÷ Leistung laut Steuerung (ohne Inverter ÷ Zähler).
+- In `analyse/waermepumpe.py`: `_messung_kennzahlen` (Kennzahlen `cop_jetzt`, `netz_abgleich`, `effizienz_je_kelvin`;
+  Kennzahl-Sensoren `cop_jetzt`, `waerme_jetzt`, `effizienz_je_kelvin` in `KENNZAHLEN`) und `_waerme_pruefen` (Befund
+  `waerme_zu_hoch`, Stufe info; liefert den Faktor, um den die Wärmemengen mindestens zu hoch sind). Ist der Zähler
+  bestätigt, wird `messung_plausibel` zur Info „Steuerung zeigt zu viel Strom – gerechnet wird mit dem Zähler“. Mit dem
+  Faktor vergleicht `warmwasser_hoch` den höchstens möglichen Wert, `heizwaerme_m2` nennt ihn. Die gemessene Effizienz je
+  Kelvin ersetzt den Faustwert `V.COP_JE_KELVIN` bei `vorlauf_hoch`.
+- Karte: `_copVorlaufHtml` (Tabelle aus `extra.cop_vorlauf`) zeigt nur die relative Effizienz, bewusst keine absolute Arbeitszahl.
+- Abgrenzung zum COP-Verlauf (ab 1.22.0): Der nimmt die COP-Sensoren der ISG, hier rechnet die Hausanalyse selbst – mit Glykol.
+- Stand beim Nutzer (7.12.2026): Der Netzzähler bestätigt den Shelly (×0,93), die Steuerung zeigt etwa das Doppelte (×0,47).
+  Die Wärmemengen der ISG sind mindestens 1,7-mal zu hoch, passen aber zu Durchfluss × Spreizung (dieselben Fühler).
+  Effizienz +1,3 % je Kelvin weniger Vorlauf. Glykol: Sorte und Anteil nicht bekannt, eingestellt ist Propylenglykol 30 %.
+- Einstellungen per Werkzeug (`ha_set_integration`, Menü `waermepumpe`) immer mit allen Feldern des Abschnitts schicken –
+  `bereinigen` leert Entitätsfelder, die fehlen.
+- Tests: `tests/test_analyse.py` (`test_glykol_und_grenze`, `test_messung_netzabgleich_und_plausibilitaet`,
+  `test_messung_ohne_volumenstrom_bleibt_still`) mit Testdaten `hausdaten.mit_messung`; Karte in `tests/karte_test.js`.
+- Noch nicht in den zugeklappten Erklärungen der Karte (`_hilfeAllgemein`).
 
 ## COP-Verlauf der Wärmepumpe (ab 1.22.0)
 
