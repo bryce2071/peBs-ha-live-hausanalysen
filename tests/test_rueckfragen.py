@@ -393,7 +393,7 @@ async def test_sofort_ueber_den_assistenten():
                                      "quellen": [{"titel": "Netzbezug", "entitaet": "sensor.netz"}]})
     assert erg == {"ok": True}
     assert r.liste[0]["status"] == "beantwortet" and r.liste[0]["gelesen"] is None
-    assert rueckfragen.zaehler(r.liste) == {"offen": 1, "neu": 1}
+    assert rueckfragen.zaehler(r.liste) == {"offen": 1, "neu": 1, "claude": 2}
     assert ha_attrappe.Store.gespeichert[f"pebs_hausanalyse.{a.entry.entry_id}.rueckfragen"]["auftraege"][0]["antwort"]
     # Fehler gehen verständlich an die Aufgabe zurück
     assert not (await r.async_antwort_speichern({"auftrag": "hgibtsnicht", "antwort": "x"}))["ok"]

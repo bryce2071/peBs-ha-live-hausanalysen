@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.24.2";
+  const VERSION = "1.25.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -584,6 +584,10 @@
     .mt-steuer button ha-icon { --mdc-icon-size: 20px; }
     .mt-zahl { position: relative; font-size: var(--ha-font-size-m, 14px); font-weight: 500; }
     /* Rückfragen an Claude */
+    .pebs-claude-zahl { display:inline-flex; align-items:center; justify-content:center; gap:2px; box-sizing:border-box;
+      min-width:20px; height:20px; padding:0 6px 0 4px; margin-inline-start:6px; border-radius:10px; font-size:12px; font-weight:600; line-height:1;
+      letter-spacing:0; vertical-align:middle; flex:none; white-space:nowrap; align-self:center; background:var(--accent-color, #ff9800); color:var(--text-accent-color, #fff); }
+    .pebs-claude-zahl ha-icon { --mdc-icon-size:13px; width:13px; height:13px; display:inline-flex; flex:none; margin:0; color:inherit; }
     .rf-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 0.75em; padding: 1px 7px; border-radius: 10px;
       white-space: nowrap; align-self: center; flex: none; }
     .rf-chip ha-icon { --mdc-icon-size: 14px; }
@@ -2748,6 +2752,7 @@
       this._rfAntwortAuf = new Set(); // „Ort|Rückfrage“, unter denen das Feld „Antworten“ offen ist
       this._neuGezeigt = new Set(); // beim Ansehen neu – bleiben grün umrandet, bis die Seite neu geladen wird
       this._gelesenGesendet = new Set();
+      this._rfZ = { ort: {}, key: {} }; // orange Zahlen (Fragen an Claude), je Darstellung neu
     }
 
     /** Wird gerade in ein Eingabefeld getippt? Dann nicht neu zeichnen (sonst ginge der Text verloren). */
@@ -2861,6 +2866,10 @@
       }
       const a = status.attributes || {};
       const st = status.state;
+      const zeigeMessung = cfg.nur_messung || (cfg.messung !== false && !(Array.isArray(cfg.bereiche) && cfg.bereiche.length && !cfg.bereiche.includes("messung")));
+      // orange Zahlen (Fragen an Claude): je Rückfrage genau ein Ort – angezeigter Bereich, Messung oder der Kasten oben
+      const sichtbarZ = new Set(cfg.nur_messung ? [] : ordnen(a.bereiche, cfg.bereiche, cfg.nur_auffaellig).map((b) => b.key));
+      this._rfZ = this._rfDa() ? this._rfZaehlen(sichtbarZ, zeigeMessung) : { ort: {}, key: {} };
       if (!cfg.nur_messung) {
         const titel = cfg.titel || "Hausanalyse";
         const symbol = st === "alarm" ? "mdi:home-alert" : st === "warnung" ? "mdi:home-alert-outline" : st === "hinweis" ? "mdi:home-edit-outline" : "mdi:home-heart";
@@ -2882,7 +2891,6 @@
         for (const b of bereiche) html += this._bereichHtml(b);
         if (cfg.verlauf !== false) html += this._verlaufHtml(a.bereiche);
       }
-      const zeigeMessung = cfg.nur_messung || (cfg.messung !== false && !(Array.isArray(cfg.bereiche) && cfg.bereiche.length && !cfg.bereiche.includes("messung")));
       if (zeigeMessung) html += this._messungHtml();
       html += `</ha-card>`;
       this.shadowRoot.innerHTML = html;
@@ -2909,6 +2917,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Fragen an Claude als orange Zahl (neu in 1.25):</b> Jede Rückfrage, die du hier abschickst, zählt mit einer orangen Zahl mit Sprechblase – vom Absenden, bis du die Antwort gesehen hast. Sie steht am Befund, am Bereich und im Kasten „Rückfragen an Claude“ (allgemeine Fragen), links im Menü unter „Fragen an Claude“. Mehr unter „Rückfragen an Claude“ → „So funktioniert's“.",
         "<b>Nach einem Neustart (neu in 1.24.2):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.",
         "<b>Abhaken wie „Zu tun“ (neu in 1.24):</b> Vor jedem Befund steht ein Kreis – antippen hakt ihn als erledigt ab, noch einmal antippen öffnet ihn wieder. Im aufgeklappten Befund wählst du unter „Stand“ dieselben Antworten wie unter „Zu tun“ im peBs Assistenten: offen, zu prüfen, zu klären, wartet auf Antwort, später … (bis zu einem Tag), erledigt, nichts zu tun, nein – mache ich nicht, ignoriert. Nach jeder Änderung steht oben „Rückgängig“. Abgeschlossene und zurückgestellte Befunde zählen nicht mehr mit und stehen zugeklappt am Ende ihres Bereichs unter „Erledigt“ bzw. „Zurückgestellt“; ein zurückgestellter kommt am gewählten Tag mit „wieder da“ zurück. „Erledigt“ heißt: du hast etwas geändert – besteht der Befund nach 12 Stunden noch, steht er wieder offen mit „besteht weiterhin“. Frühere Antworten gelten weiter: „So gewollt“ ist jetzt „nichts zu tun“, „Geändert“ ist „erledigt“, „7 Tage ausblenden“ ist „später“.",
         "<b>Aufgaben und Fragen schließen sich mit (peBs-Verbund, neu in 1.19):</b> Hast du zu einem Befund „Als Aufgabe“ oder „Claude fragen“ genutzt, hakt peBs Familienaufgaben die Aufgabe ab und die Claude-Frage wird abgelegt, sobald du den Befund abhakst („erledigt“ oder „nichts zu tun“; „nein – mache ich nicht“ und „ignoriert“ legen sie als ignoriert ab) – „offen“ öffnet die Aufgabe wieder. Unter jedem Befund steht zugeklappt „Dazu in anderen Integrationen“ mit Aufgabe und Frage samt Stand.",
@@ -2938,7 +2947,7 @@
         "<b>Abhaken (neu in 1.24)</b>: Der Kreis vor dem Befund hakt ihn als erledigt ab. Unter „Stand“ im Befund: zu prüfen, zu klären und wartet auf Antwort zählen weiter mit; später … stellt ihn bis zu einem Tag zurück; erledigt (du hast etwas geändert – besteht er nach 12 Stunden noch, steht er wieder offen mit „besteht weiterhin“), nichts zu tun (so gewollt, früher „So gewollt“), nein – mache ich nicht und ignoriert schließen ihn ab. Abgeschlossene und zurückgestellte stehen zugeklappt am Ende des Bereichs unter „Erledigt“ bzw. „Zurückgestellt“. Den Grund oder eine Notiz schreibst du ins Feld darunter – sie geht mit der nächsten Auswahl mit oder mit „Notiz speichern“. Nach jeder Änderung steht oben „Rückgängig“.",
         "Unter Haushaltsgeräte → „Gerätedaten und Typenschilder“ trägst du Hersteller, Modell und den Verbrauch laut Energielabel ein und fotografierst das Typenschild – dann vergleicht die Analyse das Gerät mit sich selbst. Das kleine Auge in einer Kachel blendet eine Messsteckdose, die kein echtes Gerät ist, für immer aus.",
         this._cfg.verlauf !== false ? "<b>Verlauf</b> zeigt alle Befunde mit Texten, Kosten und Antworten nach Tagen – auch die, die gerade nicht mehr angezeigt werden." : "",
-        "<b>Rückfrage an Claude</b> unter jedem Befund und am Ende jedes Bereichs (im Verlauf auch zu nicht mehr angezeigten Befunden): Frage oder Auftrag eintippen, Zeitpunkt wählen, senden. Eine neue Antwort ist grün markiert – „neue Antwort“ am Befund, die Zahl am Bereich.",
+        "<b>Rückfrage an Claude</b> unter jedem Befund und am Ende jedes Bereichs (im Verlauf auch zu nicht mehr angezeigten Befunden): Frage oder Auftrag eintippen, Zeitpunkt wählen, senden. Bis du die Antwort gesehen hast, zählt die Frage mit einer orangen Zahl am Befund und am Bereich (neu in 1.25, vorher grün „neue Antwort“).",
         "<b>Kopieren, Teilen, Als Aufgabe</b> unter jedem Befund (über „Stand“): mit Stufe und Titel, Kosten, Text, Warum, Tipp, Vergleichswert, Bereich und deiner Antwort – im Verlauf auch mit dem Zeitraum. Als Aufgabe: Titel = Befund, Notiz = alles davon. Danach steht dort „Als Aufgabe angelegt: …“ mit Link – auf jedem Gerät (die Aufgabe merkt sich in peBs Familienaufgaben ab 1.13.0, aus welchem Befund sie kommt; erledigt mit „erledigt“ dahinter, gelöscht ohne Hinweis; vorher angelegte nur auf dem Gerät, mit dem sie angelegt wurden).",
       ]);
     }
@@ -2949,7 +2958,7 @@
         "<b>Wann</b>: sofort, in 1–12 Stunden, heute Mittag oder Abend, morgen früh oder mit dem nächsten Lauf. Beantwortet wird von der Claude-Aufgabe des peBs Assistenten – sofort nur mit dem Token dort, sonst beim nächsten geplanten Lauf.",
         "Claude bekommt den Befund mit allen Texten und seinem Verlauf, die Kennzahlen des Bereichs und die Einstellungen der Integration (welcher Sensor wofür, mit aktuellem Wert). Dazu liest es bei Bedarf die Messwerte der Hausanalyse: 5-Minuten-Werte der letzten 8 Tage, Stundenwerte der letzten 36 Tage, Tageswerte und Zustandswechsel. Richtwerte schlägt es im Web nach. Es schaltet und ändert nichts.",
         "<b>Vorschläge</b> unter einer Antwort übernimmst du mit „Übernehmen“: einen Befund abhaken („So gewollt“ wird „nichts zu tun“, „Geändert“ wird „erledigt“, oder eine Notiz) oder ein paar Tage zurückstellen (wie „später“), Gerätedaten eintragen (z. B. Verbrauch laut Energielabel) oder eine Einstellung der Integration ändern – dafür startet die Hausanalyse neu.",
-        "Ungelesene Antworten sind grün markiert: „neue Antwort“ am Befund, die Zahl am Bereich und hier oben. Gelesen ist eine Antwort, sobald sie aufgeklappt zu sehen ist; bis zum Neuladen der Seite bleibt sie grün umrandet.",
+        "<b>Orange Zahl (neu in 1.25):</b> Jede Rückfrage zählt mit einer orangen Zahl mit Sprechblase – vom Absenden, bis du die Antwort gesehen hast (geplant, wartet, läuft oder beantwortet und noch nicht gelesen). Sie steht am Befund, am Bereich, an „Zurückgestellt“/„Erledigt“, an der Messung und – für allgemeine Fragen und Fragen zu gerade nicht angezeigten Befunden oder Bereichen – hier oben; links im Menü zählen alle unter „Fragen an Claude“ (peBs Menü-Zahlen, ausgeschaltet grau). Gelesen ist eine Antwort, sobald sie aufgeklappt zu sehen ist; bis zum Neuladen der Seite bleibt sie grün umrandet.",
         "Jede Antwort lässt sich <b>kopieren</b>, <b>teilen</b> (an eine App, z. B. WhatsApp oder E-Mail – in der Android-App von Home Assistant dort „Nur einmal“ wählen) und <b>als Aufgabe</b> in peBs Familienaufgaben anlegen (Tag #Haus); darunter steht dann ein Link zur Aufgabe.",
         "<b>Claude hakt mit ab (neu in 1.23):</b> Fragst du Claude zu einem Befund und schreibst, dass er so gewollt ist („passt so“, „ist Absicht“) oder dass du es schon geändert hast, hakt Claude den Befund selbst ab – ab 1.24 mit „nichts zu tun“ bzw. „erledigt“ – unter der Antwort steht „Von Claude abgehakt: …“ mit „Rückgängig“; am Befund steht deine Antwort als Notiz. Einstellungen und Geräte ändert Claude nie – das bleiben Vorschläge zum Übernehmen.",
         "<b>Claude antworten (neu in 1.18):</b> Unter der neuesten Antwort von Claude – allgemein, zu einem Bereich, einem Befund oder zur Messung – steht <b>Antworten</b>. Das Feld öffnet sich genau dort, auch hier oben in der Liste, ohne irgendwo anders hinzuspringen. Deine Antwort geht als neue Rückfrage zum selben Thema, und Claude sieht dabei die Frage und seine Antwort davor.",
@@ -2977,7 +2986,7 @@
       let html = `<details class="bereich${n ? " mit-zahl" : ""}"${n ? ` style="--f:${FARBE[status] || FARBE.warnung}"` : ""}${offen ? " open" : ""} data-k="b|${esc(b.key)}"><summary>`
         + `<ha-icon icon="${esc(b.symbol || "mdi:circle")}" style="color:${FARBE[status] || FARBE.info}"></ha-icon>`
         + `<span class="mitte"><span class="name">${esc(b.name)}</span> ${zahlChip(n)}<span class="unter">${esc(b.zusammenfassung || "")}</span></span>`
-        + this._rfChip(this._rfImBereich(b.key), true)
+        + this._cz(this._rfZ.ort[b.key])
         + (status !== "inaktiv" ? stufenChips(stufenZahlen(b, befunde), status) : "")
         + `<ha-icon class="pfeil" icon="mdi:chevron-double-down"></ha-icon></summary><div class="inhalt">`;
       const extra = attr.extra || {};
@@ -3258,7 +3267,7 @@
         + haken
         + `<ha-icon icon="${esc(f.symbol || "mdi:information-outline")}" style="color:${farbe}"></ha-icon>`
         + `<span class="t">${esc(f.titel)}</span>`
-        + this._rfChip(this._rfFuer({ art: "befund", id: f.id }))
+        + this._cz(this._czIds(`befund:${f.id}`))
         + (zaehlt ? `<span class="marke stufe-marke" style="background:${farbe}">${esc(STUFE_TEXT[f.stufe])}</span>` : "")
         + this._hChips(s)
         + (f.kosten_kurz ? `<span class="euro">${esc(f.kosten_kurz)}</span>` : "")
@@ -3298,7 +3307,7 @@
       const auf = !!(this._hBereich && this._hBereich.has(key));
       const titel = art === "spaeter" ? "Zurückgestellt" : "Erledigt";
       const oben = `<button class="aufklapp bereich" data-aktion="h-bereich" data-key="${esc(key)}" data-anker="h-bereich:${esc(key)}" aria-expanded="${auf}">`
-        + `<ha-icon icon="${art === "spaeter" ? "mdi:alarm-snooze" : "mdi:check-circle-outline"}"></ha-icon><span class="ek-text">${titel} <span class="g-zahl grau" title="zählt nicht mit">${liste.length}</span></span>`
+        + `<ha-icon icon="${art === "spaeter" ? "mdi:alarm-snooze" : "mdi:check-circle-outline"}"></ha-icon><span class="ek-text">${titel} <span class="g-zahl grau" title="zählt nicht mit">${liste.length}</span>${this._cz(this._czIds(...liste.map((f) => `befund:${f.id}`)))}</span>`
         + `<span class="ek-schalter">${auf ? "zuklappen" : "aufklappen"}<ha-icon icon="mdi:chevron-${auf ? "up" : "down"}"></ha-icon></span></button>`;
       if (!auf) return oben;
       return `${oben}${liste.map((f) => this._befundHtml(f)).join("")}`
@@ -3454,12 +3463,6 @@
       return this._auftraege().filter((x) => bezugKey(x.bezug) === k);
     }
 
-    /** Rückfragen zu einem Bereich und zu seinen Befunden. */
-    _rfImBereich(key) {
-      return this._auftraege().filter((x) => x.bezug && ((x.bezug.art === "bereich" && x.bezug.id === key)
-        || (x.bezug.art === "befund" && befundBereich(x.bezug.id) === key)));
-    }
-
     /** Lädt die Rückfragen neu, wenn sich ihr Stand am Status-Sensor geändert hat (oder beim ersten Mal). */
     _rfPruefen() {
       if (!this._hass || !this._cfg || this._cfg.nur_messtemperatur) return;
@@ -3516,18 +3519,68 @@
       return ((s && s.attributes.befunde) || []).find((b) => b.id === id) || null;
     }
 
-    /** Marker in der Titelzeile: „neue Antwort“ (grün) bzw. „Rückfrage offen“ – am Bereich nur mit Zahl. */
-    _rfChip(liste, mitZahl = false) {
-      if (!this._rfDa() || !liste.length) return "";
-      const neu = liste.filter(istNeu).length;
-      if (neu) {
-        const titel = neu === 1 ? "Neue Antwort von Claude" : `${neu} neue Antworten von Claude`;
-        return `<span class="rf-chip neu" title="${titel}"><ha-icon icon="mdi:robot-outline"></ha-icon>${mitZahl ? neu : "neue Antwort"}</span>`;
+    /* Fragen an Claude als orange Zahl (ab 1.25.0; Regel für alle peBs-Karten): Eine Rückfrage zählt vom Absenden, bis
+       ihre Antwort gesehen ist – geplant, fällig, läuft oder beantwortet und ungelesen (wie im peBs Assistenten). Jede
+       zählt an genau einem Ort: am Befund in seinem Bereich, am Bereich selbst (Frage zum Bereich, auch „messung“) oder –
+       allgemein bzw. ohne angezeigten Befund/Bereich – im Kasten „Rückfragen an Claude“ oben (Schlüssel „allgemein“).
+       Ersetzt die grünen Marker „neue Antwort“/„Rückfrage offen“ (bis 1.24). Stil wie .pebs-claude-zahl im Baustein
+       „Weitergeben“ der anderen Karten – peBs Menü-Zahlen färbt sie grau, wenn „Fragen an Claude“ nicht mitzählt; die Zahl
+       im Menü kommt aus dem Attribut claude_offen des Status-Sensors. */
+    _rfZaehlt(x) {
+      return !!x && (RF_OFFEN.includes(x.status) || istNeu(x));
+    }
+
+    _befundSichtbar(id, sichtbar) {
+      const ber = befundBereich(id);
+      if (!sichtbar.has(ber)) return false;
+      const s = this._zustand(`sensor.hausanalyse_${ber}`);
+      return !!s && (s.attributes || {}).aktiv !== false && !!this._befund(id);
+    }
+
+    /** Je Darstellung einmal: Kennungen der zählenden Rückfragen je Ort (Bereich, „messung“, „rf“) und je Eintrag. */
+    _rfZaehlen(sichtbar, messung) {
+      const z = { ort: {}, key: {} };
+      for (const x of this._auftraege()) {
+        if (!x.id || !this._rfZaehlt(x)) continue;
+        const b = x.bezug || {};
+        let ort = "";
+        if (b.art === "befund" && this._befundSichtbar(b.id, sichtbar)) ort = befundBereich(b.id);
+        else if (b.art === "bereich" && (sichtbar.has(b.id) || (b.id === "messung" && messung))) ort = b.id;
+        const key = ort ? bezugKey(b) : "allgemein";
+        if (!ort) ort = "rf";
+        (z.ort[ort] = z.ort[ort] || []).push(x.id);
+        (z.key[key] = z.key[key] || []).push(x.id);
       }
-      if (liste.some((x) => RF_OFFEN.includes(x.status))) {
-        return `<span class="rf-chip offen" title="Rückfrage an Claude in Arbeit"><ha-icon icon="mdi:chat-processing-outline"></ha-icon>${mitZahl ? "" : "Rückfrage offen"}</span>`;
+      return z;
+    }
+
+    _czIds(...keys) {
+      const k = (this._rfZ && this._rfZ.key) || {};
+      return keys.flatMap((x) => k[x] || []);
+    }
+
+    /** Die orange Zahl; data-cz merkt die Kennungen, damit „gelesen“ sie ohne Neuzeichnen kleiner machen kann. */
+    _cz(ids, titel = "") {
+      const liste = [...new Set(ids || [])];
+      if (!liste.length) return "";
+      const n = liste.length;
+      return `<span class="pebs-claude-zahl" data-cz="${esc(liste.join(" "))}"${titel ? ' data-cz-fest="1"' : ""} title="${esc(titel || this._czTitel(n))}">`
+        + `<ha-icon icon="mdi:chat-question-outline"></ha-icon>${n > 99 ? "99+" : n}</span>`;
+    }
+
+    _czTitel(n) {
+      return `${n === 1 ? "1 Frage" : `${n} Fragen`} an Claude – offen oder die Antwort noch nicht gesehen`;
+    }
+
+    _czAuffrischen() {
+      if (!this.shadowRoot) return;
+      const zaehlt = new Set(this._auftraege().filter((x) => this._rfZaehlt(x)).map((x) => x.id));
+      for (const el of this.shadowRoot.querySelectorAll(".pebs-claude-zahl[data-cz]")) {
+        const n = el.dataset.cz.split(" ").filter((id) => zaehlt.has(id)).length;
+        if (!n) { el.remove(); continue; }
+        if (el.lastChild) el.lastChild.nodeValue = n > 99 ? "99+" : String(n);
+        if (!el.dataset.czFest) el.title = this._czTitel(n);
       }
-      return "";
     }
 
     _rfStatus() {
@@ -3559,7 +3612,7 @@
       let html = `<details class="bereich rf-bereich"${this._istOffen("rueckfragen", false) ? " open" : ""} data-k="rueckfragen"><summary>`
         + `<ha-icon icon="mdi:robot-outline" style="color:var(--primary-color)"></ha-icon>`
         + `<span class="mitte"><span class="name">Rückfragen an Claude</span><span class="unter">${esc(unter)}</span></span>`
-        + (neu ? `<span class="rf-chip neu" title="${neu === 1 ? "Neue Antwort" : `${neu} neue Antworten`} von Claude"><ha-icon icon="mdi:robot-outline"></ha-icon>${neu} neu</span>` : "")
+        + this._cz(this._czIds("allgemein"), "Allgemeine Fragen an Claude (und Fragen zu Befunden oder Bereichen, die gerade nicht angezeigt werden) – offen oder die Antwort noch nicht gesehen. Fragen zu einem Bereich oder Befund zählen dort.")
         + `<ha-icon class="pfeil" icon="mdi:chevron-double-down"></ha-icon></summary><div class="inhalt">`;
       html += this._hilfeRueckfragen();
       if (!this._rf) return `${html}<div class="leer">${esc(unter)}</div></div></details>`;
@@ -3589,7 +3642,7 @@
       const art = bezug.art === "bereich" && bezug.id === "messung" ? "messung" : bezug.art;
       const meldung = this._rfMeldung && this._rfMeldung.k === k ? `<div class="rf-meldung">${esc(this._rfMeldung.text)}</div>` : "";
       return `${meldung}<details class="rueckfrage" data-k="${esc(dk)}"${this._istOffen(dk, false) ? " open" : ""}>`
-        + `<summary><ha-icon icon="mdi:chat-question-outline"></ha-icon> ${esc(label)}</summary>`
+        + `<summary><ha-icon icon="mdi:chat-question-outline"></ha-icon> ${esc(label)}${bezug.art === "bereich" && !ort ? this._cz(this._czIds(k)) : ""}</summary>`
         + `<div class="rf-form"><textarea rows="2" data-rf="${esc(k)}" placeholder="${esc(RF_PLATZHALTER[art] || RF_PLATZHALTER.allgemein)}">${esc(entwurf.text || "")}</textarea>`
         + `<div class="rf-zeile knoepfe klein"><select data-rf-wann="${esc(k)}" aria-label="Wann?">`
         + opt.map(([w, n]) => `<option value="${esc(w)}"${w === wahl ? " selected" : ""}>${esc(n)}</option>`).join("")
@@ -4008,6 +4061,7 @@
       this._neuGezeigt.add(id);
       x.gelesen = new Date().toISOString();
       this._hass.callWS({ type: "call_service", domain: DOMAIN, service: "auftrag", service_data: { aktion: "gelesen", auftrag: id }, return_response: true }).catch(() => {});
+      this._czAuffrischen();
     }
 
     connectedCallback() {
@@ -4070,7 +4124,7 @@
         + `<ha-icon icon="mdi:clipboard-pulse-outline" style="color:var(--primary-color)"></ha-icon>`
         + `<span class="mitte"><span class="name">${esc(v.titel || "Heizkörper-Messung")}</span> ${mb && mb.status !== "inaktiv" ? zahlChip(zuTun(stufenZahlen(mb, null))) : ""}`
         + `<span class="unter">${esc(v.runde && v.runden_gesamt ? `Runde ${v.runde} von ${v.runden_gesamt}` : "geführte Messung mit Anlegefühlern")}</span></span>`
-        + this._rfChip(this._rfImBereich("messung"), true)
+        + this._cz(this._rfZ.ort.messung)
         + (mb && mb.status !== "inaktiv" ? stufenChips(stufenZahlen(mb, null), mb.status) : "")
         + `<ha-icon class="pfeil" icon="mdi:chevron-double-down"></ha-icon></summary><div class="inhalt">`;
       html += this._hilfeMessung();

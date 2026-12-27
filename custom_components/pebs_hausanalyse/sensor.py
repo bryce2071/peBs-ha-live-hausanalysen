@@ -70,7 +70,7 @@ class StatusSensor(Basis):
     _attr_options = STUFEN_OPTIONEN
     _attr_translation_key = "stufe"
     _unrecorded_attributes = frozenset({"bereiche", "wichtigste", "analyse", "rueckfragen_stand", "rueckfragen_offen",
-                                        "rueckfragen_neu"})
+                                        "rueckfragen_neu", "claude_offen"})
 
     def __init__(self, a: Hausanalyse) -> None:
         super().__init__(a, "status", "Status", "mdi:home-search-outline")
@@ -124,6 +124,8 @@ class StatusSensor(Basis):
             "rueckfragen_stand": self.a.rueckfragen.stand,
             "rueckfragen_offen": rf["offen"],
             "rueckfragen_neu": rf["neu"],
+            # orange Zahl „Fragen an Claude“ (offen + ungelesen beantwortet) – zählt in peBs Menü-Zahlen mit (ab 1.25.0)
+            "claude_offen": rf["claude"],
         }
 
 

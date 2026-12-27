@@ -253,3 +253,23 @@ Tests: `python -m pytest -q tests`.
   YourLoops und Medikamente (Alarme und Erinnerungen sollen nach einem Neustart nicht später kommen), Warmwasser und
   Aquarium (Steuerung), Logs-Auswertung (misst den Start selbst); Fahrtenbuch und Dawarich warten schon selbst mit
   `async_at_started`; die übrigen haben beim Start keine solche Aufgabe.
+
+## Fragen an Claude als orange Zahl (ab 1.25.0, eigene Rückfragen)
+
+- Wunsch des Nutzers (27.12.2026): Alles, was er in Home Assistant in ein Claude-Feld eingibt, bekommt eine orange Zahl
+  und zählt in jedem Bereich mit, wo das geht – vom Absenden, bis die Antwort gesehen ist. Regel für alle peBs-Karten;
+  die anderen machen das über „Claude fragen“ im Baustein „Weitergeben“ (Daten vom peBs Assistenten), hier zählen die
+  eigenen Rückfragen.
+- Zählt: Status `geplant`, `faellig`, `laeuft` oder `beantwortet` ohne `gelesen` – `rueckfragen.zaehler` → `claude`
+  (= offen + neu), Attribut `claude_offen` am Status-Sensor (`sensor.hausanalyse_status`, nicht im Verlauf). peBs
+  Menü-Zahlen (ab 2.5.0, Feld `claude` in KARTEN) zählt es unter „Fragen an Claude“ dieser Karte mit – ändert sich das
+  Attribut, dort mitziehen.
+- Karte: `_rfZaehlt`, `_befundSichtbar`, `_rfZaehlen(sichtbar, messung)` (in `_zeichnen` vor dem Inhalt, `this._rfZ` =
+  {ort, key} mit Kennungen; je Rückfrage genau ein Ort: Befund in seinem angezeigten Bereich, Bereich selbst oder
+  „messung“, sonst Kasten „Rückfragen an Claude“ oben mit Schlüssel „allgemein“), `_czIds`, `_cz` (Klasse
+  `.pebs-claude-zahl` wie im Baustein „Weitergeben“, `data-cz` = Kennungen), `_czAuffrischen` (in `_alsGelesen`:
+  Zahlen ohne Neuzeichnen kleiner). Orte: Kopf des Befunds, Kopf des Bereichs (Summe), „Zurückgestellt“/„Erledigt“,
+  „Frage an Claude zu …“ eines Bereichs, Kopf der Messung, Kasten oben. Ersetzt die grünen Marker „neue Antwort“/„N neu“
+  und „Rückfrage offen“ (`_rfChip`, `_rfImBereich` sind weg); die Antwort selbst bleibt grün umrandet, bis die Seite neu
+  geladen wird. Hilfe: „Wichtig zu wissen“ und „So funktioniert's“ der Rückfragen.
+- Neue Orte mit „Frage an Claude“ bekommen die Zahl ebenso, Bereiche die Summe ihrer Einträge.
