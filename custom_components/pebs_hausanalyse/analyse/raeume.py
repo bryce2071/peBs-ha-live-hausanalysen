@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from . import messung
+from . import hinweise, messung
 from . import vergleich as V
 from .basis import (
     Bereich,
@@ -391,9 +391,11 @@ def analysieren(D: Daten) -> Bereich:
                 symbol="mdi:home-thermometer-outline",
             )
 
-    # --- Folge-Empfehlung: Ventile bewusst offen (Antwort „gewollt“ auf Komfort „AN“ oder ein hohes Ziel)
+    # --- Folge-Empfehlung: Ventile bewusst offen (Antwort „nichts zu tun“ – bis 1.23 „So gewollt“ – oder „nein – mache
+    # ich nicht“ auf Komfort „AN“ oder ein hohes Ziel)
     antworten = D.meta.get("antworten") or {}
-    offen_gewollt = [bid for bid, a in antworten.items() if a.get("art") == "gewollt"
+    offen_gewollt = [bid for bid, a in antworten.items()
+                     if hinweise.neu_lesen(a).get("status") in ("hat_sich_erledigt", "abgelehnt")
                      and (bid.startswith(f"{KEY}.komfort_an_") or bid.startswith(f"{KEY}.ziel_hoch_"))]
     if offen_gewollt:
         namen = []
@@ -406,7 +408,7 @@ def analysieren(D: Daten) -> Bereich:
         k_warm = sum((je_grad(r) or 0.0) * d for r in liste for n, d in zu_warm if r["name"] == n)
         B.neu(
             "ventile_offen", "hinweis" if zu_warm else "info", "Ventile bewusst offen – Regelung über die Heizkurve",
-            f"Als gewollt markiert: {aufzaehlung(sorted(set(namen)))}. Die Ventile bleiben offen, die Raumtemperatur soll über die "
+            f"Als so gewollt markiert: {aufzaehlung(sorted(set(namen)))}. Die Ventile bleiben offen, die Raumtemperatur soll über die "
             "Heizkurve der Wärmepumpe kommen."
             + (f" Gerade zu warm: {aufzaehlung([f'{n} +{de(d, 1)} K' for n, d in zu_warm])}." if zu_warm else " Gerade ist kein Raum zu warm – passt."),
             kosten=((f"zu warme Räume grob ≈ {euro(k_warm)} im Jahr; " if zu_warm and k_warm else "")

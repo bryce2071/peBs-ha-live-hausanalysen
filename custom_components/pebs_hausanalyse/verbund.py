@@ -1,9 +1,11 @@
 """peBs-Verbund (ab 1.19.0) – ohne Home Assistant.
 
 Zentrale im peBs Assistenten (ab 1.69.0, Beschreibung dort in ``docs/verbund.md``). Aus einem Befund entstehen über
-„Weitergeben“ (Als Aufgabe, Claude fragen) Aufgaben und Fragen. Beantwortest du den Befund („So gewollt“, „Geändert“),
-meldet die Integration das der Zentrale mit dem Schlüssel des Befunds – sie hakt die Aufgabe in peBs Familienaufgaben
-ab und legt Claude-Fragen ab; „Zurücksetzen“ öffnet sie wieder.
+„Weitergeben“ (Als Aufgabe, Claude fragen) Aufgaben und Fragen. Ändert eine Antwort den Stand des Befunds im Verbund
+(ab 1.24.0 mit den Zuständen von „Zu tun“: erledigt und nichts zu tun → erledigt, nein – mache ich nicht und ignoriert
+→ ignoriert, später → spaeter, sonst offen – ``analyse.hinweise.VERBUND``), meldet die Integration das der Zentrale mit
+dem Schlüssel des Befunds – sie hakt die Aufgabe in peBs Familienaufgaben ab und legt Claude-Fragen ab; „offen“ öffnet
+sie wieder.
 """
 
 from __future__ import annotations
@@ -11,7 +13,6 @@ from __future__ import annotations
 from typing import Any
 
 QUELLE = "peBs Hausanalyse Live"  # = HERKUNFT in der Karte (Quelle in „Weitergeben“)
-STATUS = {"gewollt": "erledigt", "geaendert": "erledigt"}
 
 
 def wg_schluessel(quelle: str, eintrag_id: str) -> str:
@@ -35,14 +36,10 @@ def befund_schluessel(befund_id: str) -> str:
     return wg_schluessel(QUELLE, f"befund:{befund_id}")
 
 
-def meldung(befund_id: str, antwort: str, alt: dict[str, Any] | None, titel: str) -> dict[str, Any] | None:
-    """Was der Zentrale zu melden ist (ohne herkunft) – oder None: „So gewollt“/„Geändert“ → erledigt, „Zurücksetzen“
-    nach einer solchen Antwort → offen; eine Notiz allein ändert nichts."""
-    if antwort in STATUS:
-        stand = STATUS[antwort]
-    elif antwort == "zuruecksetzen" and (alt or {}).get("art") in STATUS:
-        stand = "offen"
-    else:
+def meldung(befund_id: str, vorher: str, jetzt: str, titel: str) -> dict[str, Any] | None:
+    """Was der Zentrale zu melden ist (ohne herkunft) – oder None, wenn der Stand im Verbund gleich bleibt (vorher und
+    jetzt: offen | erledigt | ignoriert | spaeter, aus ``hinweise.verbund_status``; eine Notiz allein ändert nichts)."""
+    if not jetzt or jetzt == vorher:
         return None
-    return {"id": f"befund:{befund_id}", "status": stand, "titel": str(titel or "")[:200],
+    return {"id": f"befund:{befund_id}", "status": jetzt, "titel": str(titel or "")[:200],
             "schluessel": befund_schluessel(befund_id)}

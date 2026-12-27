@@ -40,10 +40,15 @@ Bereich (und die Heizkörper-Messung) je Stufe ein eigenes Schildchen mit Zahl �
 Warnungen und Störungen sind auch am Befund beschriftet. Infos zählen nicht mit. Die Zahlen je Bereich stehen am
 Status-Sensor unter `bereiche[].stufen`.
 
-**Antworten:** Auf jeden Befund lässt sich antworten – „So gewollt“ (wird grün und zählt nicht mehr als Problem),
-„Geändert“ (12 Stunden ausgeblendet, danach mit „besteht weiterhin“ zurück, falls er noch besteht) oder nur eine Notiz,
-jeweils mit einem Grund als Text. Wer Komfort „AN“ oder ein hohes Ziel als gewollt markiert (Ventile offen, Regelung über
-die Heizkurve), bekommt dazu passende Empfehlungen.
+**Abhaken wie „Zu tun“ (ab 1.24.0):** Jeder Befund hat vorn einen Kreis zum Abhaken und im aufgeklappten Befund die
+Auswahl „Stand“ mit denselben Antworten wie „Zu tun“ im peBs Assistenten: offen, zu prüfen, zu klären, wartet auf
+Antwort, später … (bis zu einem Tag), erledigt, nichts zu tun, nein – mache ich nicht, ignoriert – dazu ein Grund oder
+eine Notiz als Text und nach jeder Änderung „Rückgängig“. Abgeschlossene und zurückgestellte Befunde zählen nicht mehr als
+Problem und stehen zugeklappt am Ende ihres Bereichs unter „Erledigt“ bzw. „Zurückgestellt“; ein zurückgestellter kommt am
+Tag mit „wieder da“ zurück. „Erledigt“ gilt 12 Stunden – besteht der Befund danach noch, steht er wieder offen mit
+„besteht weiterhin“. Frühere Antworten gelten weiter („So gewollt“ = nichts zu tun, „Geändert“ = erledigt, „7 Tage
+ausblenden“ = später). Wer Komfort „AN“ oder ein hohes Ziel mit „nichts zu tun“ oder „nein – mache ich nicht“ abhakt
+(Ventile offen, Regelung über die Heizkurve), bekommt dazu passende Empfehlungen.
 
 **Verlauf:** Alle Befunde werden mit allen Texten, Kosten und Antworten gespeichert (seit wann, bis wann) – auch die, die
 gerade nicht mehr angezeigt werden. In der Karte im Bereich „Verlauf“, nach Tagen sortiert.
@@ -78,8 +83,8 @@ Claude stellen – sofort, in 1–12 Stunden, heute Mittag, heute Abend, morgen 
   Integration (welche Entität wofür, mit aktuellem Wert) und liest bei Bedarf mit `pebs_hausanalyse.daten_lesen` die
   Werte, die die Hausanalyse ohnehin holt: Zähler (Verbrauch je Zeitraum), Messwerte (Mittel, Minimum, Maximum) und
   Zustandswechsel – in 5 Minuten (8 Tage), Stunden (36 Tage), Tagen und als Verlauf. Claude schaltet und ändert nichts.
-- **Vorschläge** aus der Antwort übernimmt man in der Karte mit einem Tipp: Befund beantworten (gewollt, geändert,
-  Notiz) oder ein paar Tage ausblenden, Gerätedaten eintragen (z. B. Verbrauch laut Energielabel) oder eine Einstellung
+- **Vorschläge** aus der Antwort übernimmt man in der Karte mit einem Tipp: Befund abhaken („gewollt“ = nichts zu tun,
+  „geändert“ = erledigt, Notiz) oder ein paar Tage zurückstellen (wie „später“), Gerätedaten eintragen (z. B. Verbrauch laut Energielabel) oder eine Einstellung
   der Integration ändern (danach startet sie neu).
 - Ungelesene Antworten sind grün markiert – „neue Antwort“ am Befund, die Zahl am Bereich und oben. Antworten lassen
   sich kopieren, teilen (an eine App) und als Aufgabe in
@@ -148,8 +153,10 @@ Claude stellen – sofort, in 1–12 Stunden, heute Mittag, heute Abend, morgen 
 | `image.hausanalyse_typenschild_<gerät>` | Foto vom Typenschild je Gerät (Zustand: Zeitpunkt des Fotos; ausgeblendete Geräte haben keins) |
 
 Dienste: `pebs_hausanalyse.analysieren`, `pebs_hausanalyse.messung` (starten, weiter, neu_zuordnen, rundgang, beenden, abbrechen),
-`pebs_hausanalyse.befund_ausblenden` (z. B. 7 Tage), `pebs_hausanalyse.befund_beantworten` (gewollt, geaendert, notiz,
-zuruecksetzen – mit Grund), `pebs_hausanalyse.verlauf` (gespeicherte Befunde der letzten Tage als Antwort),
+`pebs_hausanalyse.befund_ausblenden` (z. B. 7 Tage – ab 1.24.0 dasselbe wie „später“, 0 holt zurück),
+`pebs_hausanalyse.befund_beantworten` (ab 1.24.0 Zustand wie „Zu tun“: offen, zu_pruefen, zu_klaeren, wartet, spaeter mit
+`spaeter` = Tag, erledigt, hat_sich_erledigt, abgelehnt, ignoriert oder notiz – mit Grund in `notiz`; frühere Werte
+gewollt, geaendert, zuruecksetzen gelten weiter; Antwort `{ok, status, spaeter, text, vorher}`), `pebs_hausanalyse.verlauf` (gespeicherte Befunde der letzten Tage als Antwort),
 `pebs_hausanalyse.geraet_angaben` (Hersteller/Modell, Verbrauch laut Etikett … je Gerät; leer bzw. 0 löscht ein Feld),
 `pebs_hausanalyse.geraet_ausblenden` (weiteres Gerät für immer ausblenden, mit `einblenden: true` wieder zurück),
 `pebs_hausanalyse.ergebnis` (liefert alles als Antwort).

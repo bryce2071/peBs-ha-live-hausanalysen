@@ -9,6 +9,7 @@ from typing import Any
 from . import (
     fenster,
     geraete,
+    hinweise,
     licht,
     messung,
     messwerte,
@@ -34,9 +35,8 @@ NAMEN = {
     messung.KEY: ("Heizkörper-Messung", "mdi:clipboard-pulse-outline"),
 }
 BEREICHE = tuple(m.KEY for m in MODULE) + (messung.KEY,)
-# „Geändert“ gemeldet: so lange ausblenden, danach wieder zeigen, wenn es noch besteht
+# „erledigt“ (bis 1.23 „Geändert“): so lange abgeschlossen, danach wieder offen, wenn der Befund noch besteht
 GEAENDERT_STUNDEN = 12
-ANTWORT_ARTEN = ("gewollt", "geaendert", "notiz")
 
 
 def _ausgeblendet(D: Daten, befund_id: str) -> bool:
@@ -49,42 +49,54 @@ def _ausgeblendet(D: Daten, befund_id: str) -> bool:
         return False
 
 
-def _antworten_anwenden(D: Daten, ergebnisse: list[Bereich]) -> list[str]:
-    """Antworten des Nutzers auf die Befunde anwenden.
+def _zeit(wert: Any) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(str(wert)) if wert else None
+    except ValueError:
+        return None
 
-    gewollt → Befund bleibt sichtbar, aber grün (zählt nicht mehr als Problem); geändert → 12 Stunden ausgeblendet,
-    danach mit „besteht weiterhin“ zurück; Notiz → nur angehängt. Liefert die IDs, deren Antwort „geändert“ erledigt ist:
-    der Befund ist weg oder hat an einem neuen Tag einen neuen Stand.
+
+def _antworten_anwenden(D: Daten, ergebnisse: list[Bereich]) -> list[str]:
+    """Antworten des Nutzers auf die Befunde anwenden – Zustände wie „Zu tun“ im peBs Assistenten (ab 1.24.0,
+    ``hinweise.py``).
+
+    Abgeschlossen (erledigt, nichts zu tun, nein – mache ich nicht, ignoriert) und zurückgestellt (später, bis zum Tag)
+    zählen nicht mehr als Problem: Stufe „ok“, die eigentliche steht in ``antwort.stufe_vorher`` – die Karte zeigt sie
+    zugeklappt unter „Erledigt“ bzw. „Zurückgestellt“. „Erledigt“ gilt GEAENDERT_STUNDEN; besteht der Befund danach
+    noch, steht er wieder offen mit „besteht weiterhin“ (``besteht``). Zu prüfen, zu klären, wartet und eine Notiz
+    ändern an der Stufe nichts. ``antwort`` am Befund = ``hinweise.stand`` (dazu stufe_vorher, besteht).
+
+    Liefert die Kennungen, deren Antwort sich erledigt hat (sie fällt weg): „erledigt“, und der Befund ist weg oder hat
+    an einem neuen Tag einen neuen Stand; „später“ mit verstrichenem Tag, und der Befund ist weg.
     """
     antworten = D.meta.get("antworten") or {}
     if not antworten:
         return []
+    heute = D.heute.isoformat()
     vorhanden = {x.id for b in ergebnisse for x in b.befunde}
-    erledigt = [bid for bid, a in antworten.items() if a.get("art") == "geaendert" and bid not in vorhanden]
+    erledigt: list[str] = []
+    for bid, roh in antworten.items():
+        a = hinweise.neu_lesen(roh)
+        if bid not in vorhanden and (a.get("status") == "erledigt" or (a.get("spaeter") and str(a["spaeter"]) <= heute
+                                                                         and a.get("status") not in hinweise.ABSCHLUSS)):
+            erledigt.append(bid)
     for b in ergebnisse:
         for x in b.befunde:
-            a = antworten.get(x.id)
-            if not a or a.get("art") not in ANTWORT_ARTEN:
+            a = hinweise.neu_lesen(antworten.get(x.id))
+            if not a:
                 continue
-            antwort: dict[str, Any] = {k: a.get(k) for k in ("art", "notiz", "zeit")}
-            if a.get("von"):  # ab 1.23.0: von Claude abgehakt
-                antwort["von"] = a["von"]
-            if a["art"] == "gewollt":
-                antwort["stufe_vorher"] = x.stufe
-                x.stufe = "ok"
-            elif a["art"] == "geaendert":
-                if a.get("tag") != D.heute.isoformat() and a.get("text") and x.text != a.get("text"):
+            st: dict[str, Any] = hinweise.stand(a, heute)
+            if a.get("status") == "erledigt":
+                if a.get("tag") != heute and a.get("text") and x.text != a.get("text"):
                     erledigt.append(x.id)
                     continue
-                try:
-                    gemeldet = dt.datetime.fromisoformat(str(a.get("zeit")))
-                except ValueError:
-                    gemeldet = None
-                if gemeldet and D.jetzt - gemeldet < dt.timedelta(hours=GEAENDERT_STUNDEN):
-                    antwort["verborgen"] = True
-                else:
-                    antwort["besteht"] = True
-            x.antwort = antwort
+                gemeldet = _zeit(a.get("zeit"))
+                if not (gemeldet and D.jetzt - gemeldet < dt.timedelta(hours=GEAENDERT_STUNDEN)):
+                    st = {**st, "status": "offen", "offen": True, "zu": False, "besteht": True}
+            if not st["offen"]:
+                st["stufe_vorher"] = x.stufe
+                x.stufe = "ok"
+            x.antwort = st
     return erledigt
 
 
@@ -107,10 +119,12 @@ def analysieren(D: Daten) -> dict[str, Any]:
         ergebnisse.append(b)
 
     erledigt = _antworten_anwenden(D, ergebnisse)
-    # für den Verlauf alle Befunde – auch ausgeblendete und die als geändert gemeldeten
-    alle = [{**x.als_dict(), "ausgeblendet": _ausgeblendet(D, x.id)} for b in ergebnisse for x in b.befunde]
+    # für den Verlauf alle Befunde mit ihrer eigentlichen Stufe (eine Antwort beginnt keinen neuen Eintrag) – auch
+    # die ausgeblendeten (bis 1.23, „7 Tage ausblenden“)
+    alle = [{**x.als_dict(), "stufe": (x.antwort or {}).get("stufe_vorher") or x.stufe,
+             "ausgeblendet": _ausgeblendet(D, x.id)} for b in ergebnisse for x in b.befunde]
     for b in ergebnisse:
-        b.befunde = [x for x in b.befunde if not _ausgeblendet(D, x.id) and not (x.antwort or {}).get("verborgen")]
+        b.befunde = [x for x in b.befunde if not _ausgeblendet(D, x.id)]
 
     befunde = sorted(
         (x for b in ergebnisse for x in b.befunde),

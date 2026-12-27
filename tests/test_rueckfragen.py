@@ -158,7 +158,7 @@ def test_antwort_pruefen():
     v = sauber["vorschlaege"]
     assert len(v) == 5 and all(x["uebernommen"] is None for x in v)
     assert v[0]["text"] == "Befund „Netzzähler sieht weniger, als die Wallbox lädt“: Notiz – Zähler wird getauscht"
-    assert v[1]["text"].endswith("3 Tage ausblenden") and v[1]["tage"] == 3
+    assert v[1]["text"].endswith("3 Tage zurückstellen (später)") and v[1]["tage"] == 3
     assert v[2]["felder"] == {"etikett_kwh": 150.5, "klasse": "A++", "baujahr": 2012}
     assert "Verbrauch laut Energielabel → 150,5 kWh" in v[2]["text"]
     assert v[3]["text"] == "Einstellung „Netzbezug (Zähler)“: Netz → Netz neu – richtiger Zähler"
@@ -518,7 +518,7 @@ async def test_claude_hakt_befund_ab():
     assert not (await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "x", "erledigt": "notiz"}))["ok"]
     erg = await r.async_antwort_speichern({"auftrag": x["id"], "antwort": "Alles klar – dann ist das so gewollt.",
                                            "erledigt": True})
-    assert erg == {"ok": True, "erledigt": {"ok": True, "text": f"Befund „{BEFUND['titel']}“: So gewollt"}}
+    assert erg == {"ok": True, "erledigt": {"ok": True, "text": f"Befund „{BEFUND['titel']}“: So gewollt (nichts zu tun)"}}
     notiz = "Wallbox hängt am Unterzähler\nVon Claude abgehakt – deine Antwort: Das ist Absicht, passt so."
     assert a.aufrufe[-1] == ("beantworten", BEFUND["id"], "gewollt", notiz, "claude", x["id"])
     assert x["erledigt"]["frueher"] == {"notiz": "Wallbox hängt am Unterzähler"} and x["status"] == "beantwortet"

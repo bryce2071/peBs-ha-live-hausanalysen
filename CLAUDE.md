@@ -37,6 +37,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Vergleich mit ähnlichen Haushalten | `analyse/vergleich.py` | `stromspiegel`, `heizspiegel_kategorie` |
 | Verlauf der Befunde | `analyse/verlauf.py` | `fortschreiben`, `abfragen` |
 | Rückfragen an Claude | `auftraege.py`, `rueckfragen.py`, Karte | `Rueckfragen`, `antwort_pruefen`, `daten_lesen`, `_rfBereichHtml` |
+| Befunde abhaken (Zustände wie „Zu tun“) | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, Karte | `_antworten_anwenden`, `async_beantworten`, `_befundHtml`, `_hAktion` |
 | Meldung an den peBs-Verbund | `verbund.py` | `meldung` |
 | Typenschild-Fotos | `image.py`, `__init__.py` | `Typenschild`, `TypenschildAnsicht` |
 | Sensoren, Knöpfe, Mess-Solltemperatur | `sensor.py`, `button.py`, `number.py` | `BereichSensor`, `KennzahlSensor`, `Messtemperatur` |
@@ -99,11 +100,39 @@ Tests: `python -m pytest -q tests`.
 - Zentrale im peBs Assistenten (ab 1.69.0, Beschreibung dort in `docs/verbund.md`). Keine eigenen Einträge, kein
   `verbund_suchen`. `verbund.py` (ohne HA): `wg_schluessel` = `PebsWeitergeben.schluessel` der Karte (Quelle `QUELLE`
   = `HERKUNFT` der Karte), `befund_schluessel` (id `befund:<Kennung>` in „Weitergeben“ – ändert sich die id in der
-  Karte, hier mitziehen), `meldung`: „So gewollt“/„Geändert“ → erledigt, „Zurücksetzen“ danach → offen, Notiz nichts.
+  Karte, hier mitziehen), `meldung` (bis 1.23: „So gewollt“/„Geändert“ → erledigt, „Zurücksetzen“ danach → offen, Notiz nichts).
   `koordinator.async_beantworten` → `_verbund_melden` an `pebs_assistent.verbund_status` (die Zentrale hakt Aufgaben
-  in peBs Familienaufgaben ab und legt Claude-Fragen ab). Karte: gemeinsamer Baustein `PebsVerbund` (gleich in allen
+  in peBs Familienaufgaben ab und legt Claude-Fragen ab). Ab 1.24.0 nur, wenn sich der Stand im Verbund ändert
+  (`meldung(befund_id, vorher, jetzt, titel)` mit `hinweise.verbund_status`: offen | erledigt | ignoriert | spaeter). Karte: gemeinsamer Baustein `PebsVerbund` (gleich in allen
   peBs-Karten, nach „Weitergeben“), Zeile in `_befundWg` (Befund und Verlauf, gleiche id wie „Weitergeben“). Hilfe in
   `_hilfeAllgemein` und `_hilfeBefunde`. Test in `tests/test_ha.py` (Befund beantworten).
+
+## Befunde abhaken wie „Zu tun“ (ab 1.24.0)
+
+- Wunsch des Nutzers (20./27.12.2026): Hinweise in allen peBs-Integrationen im gleichen Stil und mit denselben Antworten
+  wie „Zu tun“ im peBs Assistenten (Vorlage peBs Krankenkassenleistungen 1.14.0, gleich in peBs Kontoauszüge 1.47.0,
+  Strom & Wasser 1.26.0, Versicherungen 1.30.0, Google Play 1.6.0).
+- `analyse/hinweise.py` (ohne HA, wie in peBs Kontoauszüge; hier `ALIAS` mit gewollt → hat_sich_erledigt und geaendert →
+  erledigt, `SPAETER_STANDARD_TAGE` = 7 wie früher „7 Tage ausblenden“, Antworten mit tag/titel/text des Befunds,
+  `spaeter_in_tagen`, `kurz` für Claude): `umstellen` (Antworten bis 1.23 {art gewollt|geaendert|notiz}) beim Laden in
+  `koordinator.async_laden`, dazu `_ausgeblendet_umstellen` (`zustand["ausgeblendet"]` → „später“ bis zu dem Tag).
+- `motor._antworten_anwenden`: abgeschlossen und zurückgestellt → Stufe „ok“ (`antwort.stufe_vorher` = die eigentliche,
+  so zählen Sensoren, Bereiche und Zusammenfassung ohne Änderung mit), „erledigt“ gilt `GEAENDERT_STUNDEN`, danach wieder
+  offen mit `besteht`; Antworten fallen weg bei „erledigt“ ohne Befund bzw. mit neuem Text an einem neuen Tag und bei
+  „später“ mit verstrichenem Tag ohne Befund. Der Verlauf (`_alle`) bekommt die eigentliche Stufe – eine Antwort beginnt
+  keinen neuen Eintrag. `raeume` (Ventile bewusst offen) zählt nichts zu tun und abgelehnt.
+- Dienst `befund_beantworten` (Schema `const.ANTWORTEN`, Felder `notiz` ohne Standard – fehlt sie, bleibt die bisherige –
+  und `spaeter`) → `koordinator.async_beantworten` (Antwort befund_id, ok, antwort, status, spaeter, text, vorher; „offen“
+  behält die Notiz, nur „zuruecksetzen“ nimmt alles zurück). `befund_ausblenden` = „später“ (`async_ausblenden`).
+  Vorschläge von Claude bleiben `gewollt`/`geaendert`/`notiz`/`ausblenden` (`rueckfragen.BEFUND_ANTWORTEN`) – die
+  Anweisung der Claude-Aufgabe muss nicht geändert werden; `befund_kurz` gibt Claude den Stand in Worten.
+- Karte: Konstanten wie in den anderen peBs-Karten mit Hinweisen (`AUFGABE_STATUS` … `statusWahl`), `befundStand` (liest
+  auch die alten Antworten im Verlauf), `antwortWort`; `_befundHtml` (Kreis `h-haken` in der Titelzeile, `_hChips`, Auswahl
+  `select.st-wahl[data-hinweis]` → `_hStatusWahl`, `_hSpaeterHtml`, Notiz mit „Notiz speichern“), `_bereichHtml` mit
+  `_hBereichHtml` „Zurückgestellt“/„Erledigt“ je Bereich (Schlüssel `spaeter:<Bereich>`/`erledigt:<Bereich>`, Zahl
+  `.g-zahl.grau`), Aktionen `h-…` in `_hAktion`, `_hAntwort` (callWS mit Antwort, was im Notizfeld getippt ist, geht mit),
+  `_hMeldung` (oben, klebt beim Rollen, mit „Rückgängig“). Klassen `h-…`, weil `.chip`/`.meldung` hier schon belegt sind.
+  Hilfe: „Wichtig zu wissen“ und „So funktioniert's“. Tests: `tests/test_hinweise_status.py`, `tests/karte_test.js`.
 
 ## Zahlen vom Menü bis zum Eintrag (ab 1.20.0, Regel für alle peBs-Karten)
 
@@ -201,3 +230,7 @@ Tests: `python -m pytest -q tests`.
   Beides meldet über `verbund.meldung` wie eine eigene Antwort an die Zentrale.
 - Karte: `_rfErledigtHtml` unter der Antwort (Aktion `rf_erledigt_zurueck`), Zeile „Von Claude abgehakt: …“ im geteilten
   Text, Hilfe „Claude hakt mit ab (neu in 1.23)“. Test: `test_claude_hakt_befund_ab`.
+- Ab 1.24.0 (Zustände wie „Zu tun“, Abschnitt „Befunde abhaken“): gewollt = „nichts zu tun“, geaendert = „erledigt“;
+  `abhaken_befund` lässt nur abgeschlossene aus (`antwort.zu`) – zu prüfen, später, „besteht weiterhin“ und eine Notiz
+  nicht. Die gespeicherte Antwort trägt weiter `von`/`auftrag` (für „Rückgängig“), „zuruecksetzen“ mit `frueher` lässt
+  die Notiz von davor als offene Antwort stehen.

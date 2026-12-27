@@ -25,7 +25,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import datenquellen, verbund
-from .analyse import messung, motor
+from .analyse import hinweise, messung, motor
 from .analyse import verlauf as befund_verlauf
 from .analyse.basis import Daten
 from .analyse.energie import GERAETE_ARTEN, GERAETE_NAMEN, geraet_slug
@@ -100,6 +100,9 @@ class Hausanalyse:
         if isinstance(gespeichert, dict):
             self.zustand.update(gespeichert)
         self.zustand["messung"] = messung.gueltig(self.zustand.get("messung"))
+        # ab 1.24.0: Antworten mit den Zuständen von „Zu tun“ im peBs Assistenten, „7 Tage ausblenden“ wird „später“
+        if hinweise.umstellen(self.zustand.setdefault("antworten", {})) + self._ausgeblendet_umstellen():
+            self._speichern()
         self.befund_verlauf = befund_verlauf.gueltig(await self.verlauf_speicher.async_load())
         await self.rueckfragen.async_laden()
 
@@ -524,41 +527,72 @@ class Hausanalyse:
                     return b
         return None
 
-    async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None, *, von: str = "",
-                                auftrag: str = "", frueher: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Antwort auf einen Befund: gewollt, geaendert, notiz (nur Text) oder zuruecksetzen. von/auftrag (ab 1.23.0):
-        von Claude abgehakt (Feld erledigt in auftrag_speichern); frueher: die Notiz davor – beim Zurücksetzen nach
-        „Rückgängig“ bleibt sie stehen."""
+    def _befund_stand(self, befund_id: str) -> dict[str, Any] | None:
+        """Stand der Antwort, wie ihn die letzte Analyse zeigt (mit „besteht weiterhin“) – None ohne Antwort."""
+        a = (self._befund(befund_id) or {}).get("antwort")
+        return a if isinstance(a, dict) and a.get("status") else None
+
+    async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None,
+                                spaeter: str | None = None, *, von: str = "", auftrag: str = "",
+                                frueher: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Antwort auf einen Befund – ab 1.24.0 mit den Zuständen von „Zu tun“ im peBs Assistenten (``hinweise``):
+        antwort = Zustand (offen, zu_pruefen, zu_klaeren, wartet, spaeter mit Tag, erledigt, hat_sich_erledigt,
+        abgelehnt, ignoriert; frühere Werte gelten weiter: gewollt = nichts zu tun, geaendert = erledigt) oder
+        „notiz“ (nur die Notiz ändern). notiz None: die bisherige Notiz bleibt – auch wenn der Befund wieder „offen“
+        steht; nur „zuruecksetzen“ (bis 1.23 „Antwort zurücknehmen“) nimmt alles zurück. von/auftrag (ab 1.23.0): von
+        Claude abgehakt (Feld erledigt in auftrag_speichern); frueher: die Notiz davor – beim Zurücksetzen nach
+        „Rückgängig“ bleibt sie stehen.
+        Antwort {befund_id, ok, antwort, status, spaeter, text, vorher} – vorher für „Rückgängig“ in der Karte."""
         antworten = dict(self.zustand.get("antworten") or {})
-        vorher = antworten.get(befund_id)
-        titel = (self._befund(befund_id) or {}).get("titel") or (vorher or {}).get("titel") or ""
-        if antwort == "zuruecksetzen":
-            antworten.pop(befund_id, None)
-            if (frueher or {}).get("notiz"):
-                befund = self._befund(befund_id) or {}
-                jetzt = dt_util.now()
-                antworten[befund_id] = {"art": "notiz", "notiz": str(frueher["notiz"])[:1000],
-                                        "zeit": jetzt.isoformat(), "tag": jetzt.date().isoformat(),
-                                        "titel": befund.get("titel") or titel, "text": befund.get("text") or ""}
+        jetzt = dt_util.now()
+        heute = jetzt.date().isoformat()
+        alt = hinweise.neu_lesen(antworten.get(befund_id))
+        befund = self._befund(befund_id) or {}
+        vor = self._befund_stand(befund_id) or hinweise.stand(alt, heute)
+        titel = befund.get("titel") or alt.get("titel") or ""
+        notiz_neu = None if notiz is None else str(notiz).strip()[:1000]
+        neu: dict[str, Any] | None
+        if antwort == "notiz":
+            neu = {**alt} if alt else {"status": "offen", "zeit": jetzt.isoformat(), "von": "hand", "tag": heute,
+                                       "titel": titel, "text": befund.get("text") or ""}
+            neu["notiz"] = notiz_neu or ""
+            if not neu["notiz"] and neu.get("status") == "offen" and not neu.get("spaeter"):
+                neu = None
         else:
-            befund = self._befund(befund_id) or {}
-            alt = antworten.get(befund_id) or {}
-            jetzt = dt_util.now()
-            antworten[befund_id] = {
-                "art": antwort if antwort != "notiz" else (alt.get("art") or "notiz"),
-                "notiz": str(notiz or "").strip()[:1000],
-                "zeit": jetzt.isoformat(),
-                "tag": jetzt.date().isoformat(),
-                "titel": befund.get("titel") or alt.get("titel") or "",
-                "text": befund.get("text") or alt.get("text") or "",
-            }
-            if von:
-                antworten[befund_id].update(von=von, auftrag=auftrag[:40])
+            try:
+                neu = hinweise.antwort_neu(antwort, spaeter, heute, jetzt.isoformat(), von or "hand")
+            except ValueError as err:
+                return {"befund_id": befund_id, "ok": False, "fehler": str(err)}
+            n = notiz_neu if notiz_neu is not None else alt.get("notiz")
+            if antwort == "zuruecksetzen":  # alles zurück – nach „Rückgängig“ (Claude) bleibt die Notiz von davor
+                n = str((frueher or {}).get("notiz") or "")[:1000]
+            if neu is None and n:
+                neu = {"status": "offen", "zeit": jetzt.isoformat(), "von": "hand"}  # wieder offen, die Notiz bleibt
+            if neu is not None:
+                neu.update({"tag": heute, "titel": titel, "text": befund.get("text") or alt.get("text") or ""})
+                if n:
+                    neu["notiz"] = n
+                if von:
+                    neu["auftrag"] = str(auftrag)[:40]
+        if neu is None:
+            antworten.pop(befund_id, None)
+        else:
+            antworten[befund_id] = neu
         self.zustand["antworten"] = antworten
         self._speichern()
-        self._verbund_melden(verbund.meldung(befund_id, antwort, vorher, titel))
+        self._verbund_melden(verbund.meldung(befund_id, hinweise.verbund_status(alt, heute),
+                                             hinweise.verbund_status(neu, heute), titel))
         await self.async_analysieren(f"Antwort {antwort}", voll=False)
-        return {"befund_id": befund_id, "antwort": antworten.get(befund_id)}
+        st = self._befund_stand(befund_id) or hinweise.stand(neu, heute)
+        if antwort == "notiz":
+            text = "Notiz gespeichert." if (neu or {}).get("notiz") else "Notiz entfernt."
+        else:
+            text = hinweise.text(st)
+            if st["status"] == "erledigt":
+                text += f" Besteht der Befund in {motor.GEAENDERT_STUNDEN} Stunden noch, steht er wieder offen."
+        return {"befund_id": befund_id, "ok": True, "antwort": antworten.get(befund_id), "status": st["status"],
+                "spaeter": st.get("spaeter", ""), "text": text,
+                "vorher": {"status": vor["status"], "spaeter": vor.get("spaeter", "")}}
 
     def _verbund_melden(self, m: dict[str, Any] | None) -> None:
         """peBs-Verbund (ab 1.19.0): Antwort auf einen Befund an die Zentrale im peBs Assistenten – sie schließt
@@ -577,15 +611,40 @@ class Hausanalyse:
         self.hass.async_create_task(melden())
 
     async def async_ausblenden(self, befund_id: str, tage: float) -> None:
+        """„N Tage ausblenden“ (Dienst befund_ausblenden, Vorschlag von Claude) – ab 1.24.0 dasselbe wie „später“ bis zu
+        diesem Tag: der Befund steht zugeklappt unter „Zurückgestellt“. 0 Tage holt einen zurückgestellten zurück."""
+        heute = dt_util.now().date().isoformat()
+        if tage > 0:
+            await self.async_beantworten(befund_id, "spaeter", spaeter=hinweise.spaeter_in_tagen(tage, heute))
+            return
         aus = dict(self.zustand.get("ausgeblendet") or {})
-        if tage <= 0:
-            aus.pop(befund_id, None)
+        if aus.pop(befund_id, None) is not None:
+            self.zustand["ausgeblendet"] = aus
+            self._speichern()
+        if hinweise.stand((self.zustand.get("antworten") or {}).get(befund_id), heute)["status"] == "spaeter":
+            await self.async_beantworten(befund_id, "offen")
         else:
-            aus[befund_id] = (dt_util.now() + dt.timedelta(days=tage)).isoformat()
+            await self.async_analysieren("einblenden", voll=False)
+
+    def _ausgeblendet_umstellen(self) -> int:
+        """Bis 1.23 ausgeblendete Befunde („7 Tage ausblenden“) als „später“ bis zu diesem Tag – so stehen sie unter
+        „Zurückgestellt“ und lassen sich zurückholen; abgeschlossene bleiben, wie sie sind. Antwort: wie viele Einträge
+        es gab (dann speichern)."""
+        aus = self.zustand.get("ausgeblendet") or {}
+        if not aus:
+            return 0
         jetzt = dt_util.now()
-        self.zustand["ausgeblendet"] = {k: v for k, v in aus.items() if (dt_util.parse_datetime(v) or jetzt) > jetzt}
-        self._speichern()
-        await self.async_analysieren("ausblenden", voll=False)
+        morgen = (jetzt.date() + dt.timedelta(days=1)).isoformat()
+        antworten = self.zustand.setdefault("antworten", {})
+        for bid, bis in aus.items():
+            ende = dt_util.parse_datetime(str(bis))
+            alt = hinweise.neu_lesen(antworten.get(bid))
+            if ende is None or ende <= jetzt or alt.get("status") in hinweise.ABSCHLUSS:
+                continue
+            antworten[bid] = {**alt, "status": "offen", "spaeter": max(ende.astimezone(jetzt.tzinfo).date().isoformat(), morgen),
+                              "zeit": jetzt.isoformat(), "von": alt.get("von") or "hand"}
+        self.zustand["ausgeblendet"] = {}
+        return len(aus)
 
     @callback
     def _speichern(self) -> None:

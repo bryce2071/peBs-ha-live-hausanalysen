@@ -275,10 +275,16 @@
     },
     "antwort": {
       "options": {
-        "gewollt": "So gewollt",
-        "geaendert": "Geändert / erledigt",
-        "notiz": "Nur Notiz",
-        "zuruecksetzen": "Antwort zurücknehmen"
+        "offen": "offen",
+        "zu_pruefen": "zu prüfen",
+        "zu_klaeren": "zu klären",
+        "wartet": "wartet auf Antwort",
+        "spaeter": "später …",
+        "erledigt": "erledigt",
+        "hat_sich_erledigt": "nichts zu tun",
+        "abgelehnt": "nein – mache ich nicht",
+        "ignoriert": "ignoriert",
+        "notiz": "nur die Notiz"
       }
     },
     "waermetraeger": {
@@ -334,8 +340,8 @@
       }
     },
     "befund_ausblenden": {
-      "name": "Befund ausblenden",
-      "description": "Blendet einen Befund für einige Tage aus (0 Tage = wieder einblenden).",
+      "name": "Befund zurückstellen",
+      "description": "Stellt einen Befund einige Tage zurück – wie „später“ (0 Tage = zurückholen).",
       "fields": {
         "befund_id": {
           "name": "Befund",
@@ -343,7 +349,7 @@
         },
         "tage": {
           "name": "Tage",
-          "description": "So lange bleibt er ausgeblendet."
+          "description": "So lange steht er zugeklappt unter „Zurückgestellt“."
         }
       }
     },
@@ -371,7 +377,7 @@
     },
     "befund_beantworten": {
       "name": "Befund beantworten",
-      "description": "Antwort auf einen Befund: so gewollt (wird grün und zählt nicht mehr als Problem), geändert (12 Stunden ausgeblendet, danach wieder, wenn er noch besteht), nur eine Notiz oder zurücksetzen.",
+      "description": "Zustand eines Befunds wie bei „Zu tun“ im peBs Assistenten: offen, zu prüfen, zu klären, wartet auf Antwort, später (bis zum Tag in „Später“, ohne Tag 7 Tage), erledigt (besteht der Befund nach 12 Stunden noch, steht er wieder offen), nichts zu tun, nein – mache ich nicht, ignoriert – oder nur die Notiz ändern. Abgeschlossene und zurückgestellte Befunde zählen nicht mehr als Problem.",
       "fields": {
         "befund_id": {
           "name": "Befund",
@@ -379,11 +385,15 @@
         },
         "antwort": {
           "name": "Antwort",
-          "description": "gewollt, geaendert, notiz oder zuruecksetzen."
+          "description": "offen, zu_pruefen, zu_klaeren, wartet, spaeter, erledigt, hat_sich_erledigt (nichts zu tun), abgelehnt (nein – mache ich nicht), ignoriert oder notiz. Frühere Werte gelten weiter: gewollt = nichts zu tun, geaendert = erledigt, zuruecksetzen = offen."
         },
         "notiz": {
           "name": "Grund / Notiz",
-          "description": "Warum es so ist oder was geändert wurde."
+          "description": "Warum es so ist oder was geändert wurde. Leer lassen: die bisherige Notiz bleibt."
+        },
+        "spaeter": {
+          "name": "Später – ab",
+          "description": "Bei „später“: Tag, ab dem der Befund wieder oben steht (ab morgen, höchstens 2 Jahre)."
         }
       }
     },

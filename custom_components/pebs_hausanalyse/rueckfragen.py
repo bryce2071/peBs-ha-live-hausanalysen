@@ -16,14 +16,17 @@ import secrets
 from collections.abc import Callable
 from typing import Any
 
+from .analyse import hinweise
 from .const import FELDER, GERAETE_DATEN_FELDER
 
 WANN = ("sofort", "stunden", "mittag", "abend", "morgen", "lauf")
 OFFEN = ("geplant", "faellig", "laeuft")
 FERTIG = ("beantwortet", "abgebrochen", "fehler")
 BEZUG_ARTEN = ("befund", "bereich", "allgemein")
+# Vorschläge von Claude zu einem Befund – unverändert seit 1.17 (die Anweisung der Claude-Aufgabe nennt sie); ab 1.24.0
+# übernimmt die Karte sie als Zustand wie bei „Zu tun“: gewollt = nichts zu tun, geaendert = erledigt
 BEFUND_ANTWORTEN = ("gewollt", "geaendert", "notiz")
-ANTWORT_TEXT = {"gewollt": "So gewollt", "geaendert": "Geändert", "notiz": "Notiz"}
+ANTWORT_TEXT = {"gewollt": "So gewollt (nichts zu tun)", "geaendert": "Geändert (erledigt)", "notiz": "Notiz"}
 # Ab 1.23.0: Claude darf einen Befund zur Rückfrage selbst abhaken (Feld „erledigt“ in auftrag_speichern)
 ERLEDIGT_ANTWORTEN = ("gewollt", "geaendert")
 ERLEDIGT_ANLEITUNG = (
@@ -32,8 +35,9 @@ ERLEDIGT_ANLEITUNG = (
     "Befund für ihn in Ordnung oder so gewollt ist („passt so“, „ist ok“, „hab ich gesehen“, „ist Absicht“, „hak das "
     "ab“), bzw. \"geaendert\", wenn er schreibt, dass er es schon geändert hat. Nicht bei einer offenen Frage, bei "
     "Zweifel („mal sehen“, „muss ich noch prüfen“) oder wenn er erst selbst etwas tun will – dann in der antwort sagen, "
-    "was noch zu tun ist. Abhaken heißt nur, dass der Befund beantwortet ist (gewollt: grün, geändert: 12 Stunden "
-    "ausgeblendet) – nichts schalten oder einstellen; Änderungen an Einstellungen und Geräten bleiben Vorschläge. Einen "
+    "was noch zu tun ist. Abhaken heißt nur, dass der Befund beantwortet ist (gewollt = „nichts zu tun“, geaendert = "
+    "„erledigt“ – zählt dann nicht mehr; besteht er nach 12 Stunden noch, steht er wieder offen) – nichts schalten oder "
+    "einstellen; Änderungen an Einstellungen und Geräten bleiben Vorschläge. Einen "
     "vorschlag mit art befund für denselben Befund braucht es dann nicht. Die Karte zeigt unter deiner antwort, was "
     "abgehakt wurde, mit „Rückgängig“. Die antwort trotzdem schreiben, kurz (z. B. „Alles klar – dann ist das so "
     "gewollt.“), aber nicht schreiben, dass schon abgehakt ist."
@@ -495,7 +499,7 @@ def vorschlag_text(v: dict[str, Any], *, befunde: dict[str, str], geraete: dict[
     if v["art"] == "befund":
         return f"Befund „{befunde.get(v['befund'], v['befund'])}“: {ANTWORT_TEXT[v['antwort']]}{notiz}"
     if v["art"] == "ausblenden":
-        return f"Befund „{befunde.get(v['befund'], v['befund'])}“ {v['tage']} Tage ausblenden{notiz}"
+        return f"Befund „{befunde.get(v['befund'], v['befund'])}“ {v['tage']} Tage zurückstellen (später){notiz}"
     if v["art"] == "geraet":
         werte = []
         for k, w in v["felder"].items():
@@ -624,13 +628,15 @@ def antwort_pruefen(roh: Any, *, befunde: dict[str, str], geraete: dict[str, str
 
 def abhaken_befund(a: dict[str, Any], ergebnis: dict[str, Any], alle: list[dict[str, Any]]
                    ) -> dict[str, Any] | None:
-    """Ab 1.23.0: der Befund, den Claude zu dieser Rückfrage abhaken darf – er besteht gerade und hat noch keine
-    Antwort „gewollt“ bzw. „geändert“ (eine Notiz zählt nicht). None, wenn es nichts abzuhaken gibt."""
+    """Ab 1.23.0: der Befund, den Claude zu dieser Rückfrage abhaken darf – er besteht gerade und ist nicht
+    abgeschlossen (ab 1.24.0 Zustände wie „Zu tun“: zu prüfen, später, „besteht weiterhin“ oder eine Notiz zählen nicht).
+    None, wenn es nichts abzuhaken gibt."""
     bezug = a.get("bezug") or {}
     if bezug.get("art") != "befund":
         return None
     b, _angezeigt = befund_finden(str(bezug.get("id") or ""), ergebnis, alle)
-    if b is None or (b.get("antwort") or {}).get("art") in ERLEDIGT_ANTWORTEN:
+    antwort = (b or {}).get("antwort") or {}
+    if b is None or antwort.get("zu") or antwort.get("art") in ERLEDIGT_ANTWORTEN:
         return None
     return {"befund": b["id"], "titel": b.get("titel") or bezug.get("titel") or ""}
 
@@ -648,9 +654,15 @@ def befund_kontext(b: dict[str, Any]) -> dict[str, Any]:
 
 
 def befund_kurz(b: dict[str, Any]) -> dict[str, Any]:
+    a = b.get("antwort") or {}
     k = {f: b.get(f) for f in ("id", "stufe", "titel", "kosten_kurz") if not _leer(b.get(f))}
-    if (b.get("antwort") or {}).get("art"):
-        k["antwort"] = b["antwort"]["art"]
+    if a.get("stufe_vorher"):  # abgeschlossen oder zurückgestellt: zählt nicht, die eigentliche Stufe dazu
+        k["stufe"], k["stufe_eigentlich"] = "ok", a["stufe_vorher"]
+    wort = hinweise.kurz(a) if a.get("status") else {"gewollt": "nichts zu tun", "geaendert": "erledigt"}.get(a.get("art"), "")
+    if wort:
+        k["antwort"] = wort
+    if a.get("notiz"):
+        k["notiz"] = a["notiz"]
     return k
 
 

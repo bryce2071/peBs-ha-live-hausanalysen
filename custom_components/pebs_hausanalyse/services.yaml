@@ -42,15 +42,26 @@ befund_beantworten:
         text:
     antwort:
       required: true
-      example: gewollt
+      example: hat_sich_erledigt
       selector:
         select:
           translation_key: antwort
           options:
-            - gewollt
-            - geaendert
+            - offen
+            - zu_pruefen
+            - zu_klaeren
+            - wartet
+            - spaeter
+            - erledigt
+            - hat_sich_erledigt
+            - abgelehnt
+            - ignoriert
             - notiz
-            - zuruecksetzen
+    spaeter:
+      required: false
+      example: "2027-01-15"
+      selector:
+        date:
     notiz:
       required: false
       example: Ventile bewusst offen, Regelung über die Heizkurve

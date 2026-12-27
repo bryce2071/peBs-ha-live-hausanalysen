@@ -175,13 +175,18 @@ def test_antworten_gewollt_geaendert():
     }
     erg = motor.analysieren(D)
     befunde = {b["id"]: b for bereich in erg["bereiche"].values() for b in bereich["befunde"]}
+    # Antworten bis 1.23 (art) gelten weiter: gewollt = nichts zu tun, geaendert = erledigt
     gewollt = befunde["heizung.komfort_an_climate.h3"]
-    assert gewollt["stufe"] == "ok" and gewollt["antwort"]["art"] == "gewollt" and gewollt["antwort"]["stufe_vorher"] == "info"
-    assert "geraete.kuehlschrank_hoch" not in befunde  # geändert gemeldet, noch keine 12 Stunden her
-    assert befunde["fenster.gestern_lange"]["antwort"]["besteht"] is True  # nach 12 Stunden immer noch da
+    assert gewollt["stufe"] == "ok" and gewollt["antwort"]["status"] == "hat_sich_erledigt" and gewollt["antwort"]["stufe_vorher"] == "info"
+    kuehl = befunde["geraete.kuehlschrank_hoch"]  # erledigt, noch keine 12 Stunden her: abgeschlossen, zählt nicht
+    assert kuehl["stufe"] == "ok" and kuehl["antwort"]["status"] == "erledigt" and kuehl["antwort"]["zu"] is True
+    lange = befunde["fenster.gestern_lange"]  # nach 12 Stunden immer noch da: wieder offen mit „besteht weiterhin“
+    assert lange["antwort"]["besteht"] is True and lange["antwort"]["status"] == "offen" and lange["stufe"] != "ok"
     assert "pv.gibt_es_nicht" in erg["_antworten_erledigt"]  # Befund ist weg → Antwort erledigt
-    alle = {b["id"] for b in erg["_alle"]}
-    assert "geraete.kuehlschrank_hoch" in alle  # der Verlauf bekommt auch die ausgeblendeten
+    # der Verlauf bekommt alle mit ihrer eigentlichen Stufe – eine Antwort beginnt keinen neuen Eintrag
+    alle = {b["id"]: b for b in erg["_alle"]}
+    assert alle["geraete.kuehlschrank_hoch"]["stufe"] == kuehl["antwort"]["stufe_vorher"]
+    assert alle["heizung.komfort_an_climate.h3"]["stufe"] == "info"
     # Folge-Empfehlung zu „Ventile bewusst offen“
     offen = befunde["heizung.ventile_offen"]
     assert "H3 Esstisch rechts" in offen["text"] and "Begrenz" not in offen["titel"]

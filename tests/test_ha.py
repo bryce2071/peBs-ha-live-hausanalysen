@@ -321,32 +321,68 @@ async def test_ablauf_mit_messung(monkeypatch):
     assert ("climate", "set_temperature", {"entity_id": "climate.h3", "temperature": 22.0}) in aufrufe
     assert a.zustand["messung"]["phase"] == "abgebrochen"
 
-    # Befund ausblenden
+    # Befund ausblenden – ab 1.24.0 dasselbe wie „später“: zugeklappt unter „Zurückgestellt“, zählt nicht mehr
+    def befund(bid):
+        return next(x for x in a.ergebnis["befunde"] if x["id"] == bid)
+
+    stufe = befund("geraete.kuehlschrank_hoch")["stufe"]
     await a.async_ausblenden("geraete.kuehlschrank_hoch", 7)
-    assert "geraete.kuehlschrank_hoch" not in {b["id"] for b in a.ergebnis["befunde"]}
+    b = befund("geraete.kuehlschrank_hoch")
+    assert b["stufe"] == "ok" and b["antwort"]["status"] == "spaeter" and b["antwort"]["stufe_vorher"] == stufe
+    assert b["antwort"]["spaeter"] == (koordinator.dt_util.now().date() + dt.timedelta(days=7)).isoformat()
     await a.async_ausblenden("geraete.kuehlschrank_hoch", 0)
-    assert "geraete.kuehlschrank_hoch" in {b["id"] for b in a.ergebnis["befunde"]}
+    assert befund("geraete.kuehlschrank_hoch")["stufe"] == stufe and befund("geraete.kuehlschrank_hoch")["antwort"] is None
 
     # Befund beantworten: gewollt mit Grund → grün, mit Antwort; zurücknehmen → wieder wie vorher
     gemeldet: list[dict] = []
     hass.services.fremd_anmelden("pebs_assistent", "verbund_status", lambda d: gemeldet.append(d) or {"ok": True})
     antwort = await a.async_beantworten("heizung.komfort_an_climate.h3", "gewollt", "  Ventile bewusst offen  ")
     assert antwort["antwort"]["notiz"] == "Ventile bewusst offen" and antwort["antwort"]["titel"].startswith("H3")
-    b = next(x for x in a.ergebnis["befunde"] if x["id"] == "heizung.komfort_an_climate.h3")
-    assert b["stufe"] == "ok" and b["antwort"]["art"] == "gewollt"
+    assert antwort["ok"] and antwort["status"] == "hat_sich_erledigt" and antwort["vorher"] == {"status": "offen", "spaeter": ""}
+    assert antwort["text"] == "Abgeschlossen: „nichts zu tun“."
+    b = befund("heizung.komfort_an_climate.h3")
+    assert b["stufe"] == "ok" and b["antwort"]["status"] == "hat_sich_erledigt" and b["antwort"]["zu"] is True
     assert "heizung.ventile_offen" in {x["id"] for x in a.ergebnis["befunde"]}
+    # nur die Notiz ändern: der Zustand bleibt
+    antwort = await a.async_beantworten("heizung.komfort_an_climate.h3", "notiz", "Regelung über die Heizkurve")
+    assert antwort["status"] == "hat_sich_erledigt" and antwort["text"] == "Notiz gespeichert."
+    assert befund("heizung.komfort_an_climate.h3")["antwort"]["notiz"] == "Regelung über die Heizkurve"
+    # zu prüfen zählt weiter mit; ein Tag in der Vergangenheit für „später“ geht nicht
+    antwort = await a.async_beantworten("heizung.komfort_an_climate.h3", "zu_pruefen")
+    assert antwort["vorher"]["status"] == "hat_sich_erledigt" and befund("heizung.komfort_an_climate.h3")["stufe"] == "info"
+    assert befund("heizung.komfort_an_climate.h3")["antwort"]["notiz"] == "Regelung über die Heizkurve"
+    falsch = await a.async_beantworten("heizung.komfort_an_climate.h3", "spaeter", spaeter="2020-01-01")
+    assert falsch["ok"] is False and "ab morgen" in falsch["fehler"]
+    # wieder offen: die Notiz bleibt (nur „zuruecksetzen“ nimmt alles zurück)
+    antwort = await a.async_beantworten("heizung.komfort_an_climate.h3", "offen")
+    assert antwort["status"] == "offen" and antwort["text"] == "Wieder offen."
+    assert befund("heizung.komfort_an_climate.h3")["antwort"]["notiz"] == "Regelung über die Heizkurve"
     await a.async_beantworten("heizung.komfort_an_climate.h3", "zuruecksetzen")
-    b = next(x for x in a.ergebnis["befunde"] if x["id"] == "heizung.komfort_an_climate.h3")
+    b = befund("heizung.komfort_an_climate.h3")
     assert b["stufe"] == "info" and b["antwort"] is None
     # peBs-Verbund (ab 1.19.0): Antworten gehen mit dem Schlüssel aus „Weitergeben“ an die Zentrale
     for t in list(hass.aufgaben):
         await t
     from custom_components.pebs_hausanalyse import verbund
+    # gemeldet wird nur, wenn sich der Stand im Verbund ändert: nichts zu tun → erledigt, zu prüfen → offen; die Notiz
+    # und das Zurücksetzen danach melden nichts Neues
     assert [m["status"] for m in gemeldet] == ["erledigt", "offen"]
     assert gemeldet[0]["herkunft"] == "pebs_hausanalyse" and gemeldet[0]["id"] == "befund:heizung.komfort_an_climate.h3"
     assert gemeldet[0]["schluessel"] == verbund.befund_schluessel("heizung.komfort_an_climate.h3")
     assert verbund.wg_schluessel("peBs Kontoauszüge", "hinweis:neu:777e94a5") == "w1hgpxyn"
-    assert verbund.meldung("x", "notiz", None, "") is None and verbund.meldung("x", "zuruecksetzen", None, "") is None
+    assert verbund.meldung("x", "offen", "offen", "") is None and verbund.meldung("x", "erledigt", "erledigt", "") is None
+    assert verbund.meldung("x", "offen", "spaeter", "T")["status"] == "spaeter"
+    # von Claude abgehakt (ab 1.23.0): von/auftrag bleiben gespeichert (für „Rückgängig“ unter der Antwort), das
+    # Zurücksetzen danach behält die Notiz von davor
+    await a.async_beantworten("heizung.komfort_an_climate.h3", "geaendert", "Von Claude abgehakt", von="claude", auftrag="h9")
+    gespeichert = a.zustand["antworten"]["heizung.komfort_an_climate.h3"]
+    assert gespeichert["status"] == "erledigt" and gespeichert["von"] == "claude" and gespeichert["auftrag"] == "h9"
+    assert befund("heizung.komfort_an_climate.h3")["antwort"]["von"] == "claude"
+    await a.async_beantworten("heizung.komfort_an_climate.h3", "zuruecksetzen", None, frueher={"notiz": "Ventile offen"})
+    gespeichert = a.zustand["antworten"]["heizung.komfort_an_climate.h3"]
+    assert gespeichert["status"] == "offen" and gespeichert["notiz"] == "Ventile offen" and "auftrag" not in gespeichert
+    await a.async_beantworten("heizung.komfort_an_climate.h3", "zuruecksetzen")
+    assert "heizung.komfort_an_climate.h3" not in a.zustand["antworten"]
     assert "antworten" in ha_attrappe.Store.gespeichert[f"pebs_hausanalyse.{eintrag.entry_id}"]
 
     # Verlauf: alle Befunde mit Texten gespeichert und abrufbar
@@ -356,6 +392,24 @@ async def test_ablauf_mit_messung(monkeypatch):
     assert e["kosten"] and e["warum"] and e["tipp"] and e["seit"]
     assert ha_attrappe.Store.gespeichert[f"pebs_hausanalyse.{eintrag.entry_id}.verlauf"]["eintraege"]
     await a.async_speichern()
+
+
+async def test_alte_antworten_und_ausgeblendete_beim_laden():
+    """Ab 1.24.0: Antworten bis 1.23 (art) werden beim Laden umgestellt, „7 Tage ausblenden“ wird „später“ bis zu dem Tag."""
+    hass, _d = _hass_mit_haus()
+    jetzt = koordinator.dt_util.now()
+    ha_attrappe.Store.gespeichert["pebs_hausanalyse.e_alt"] = {
+        "antworten": {"a.b": {"art": "gewollt", "notiz": "so", "zeit": jetzt.isoformat()}, "g.h": {"art": "geaendert"}},
+        "ausgeblendet": {"c.d": (jetzt + dt.timedelta(days=3)).isoformat(), "e.f": (jetzt - dt.timedelta(days=1)).isoformat(),
+                         "g.h": (jetzt + dt.timedelta(days=5)).isoformat()},
+    }
+    a = koordinator.Hausanalyse(hass, ha_attrappe.ConfigEntry(options=dict(hausdaten.CFG), entry_id="e_alt"))
+    await a.async_laden()
+    antworten = a.zustand["antworten"]
+    assert antworten["a.b"]["status"] == "hat_sich_erledigt" and antworten["a.b"]["notiz"] == "so"
+    assert antworten["c.d"]["status"] == "offen" and antworten["c.d"]["spaeter"] == (jetzt.date() + dt.timedelta(days=3)).isoformat()
+    assert "e.f" not in antworten and antworten["g.h"]["status"] == "erledigt"  # abgelaufen bzw. abgeschlossen: bleibt
+    assert a.zustand["ausgeblendet"] == {} and ha_attrappe.Store.gespeichert["pebs_hausanalyse.e_alt"]["ausgeblendet"] == {}
 
 
 async def test_mess_solltemperatur_aendern(monkeypatch):

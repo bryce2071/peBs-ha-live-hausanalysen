@@ -247,10 +247,16 @@
     },
     "antwort": {
       "options": {
-        "gewollt": "Intended",
-        "geaendert": "Changed / done",
-        "notiz": "Note only",
-        "zuruecksetzen": "Reset answer"
+        "offen": "Open",
+        "zu_pruefen": "To check",
+        "zu_klaeren": "To clarify",
+        "wartet": "Waiting for answer",
+        "spaeter": "Later …",
+        "erledigt": "Done",
+        "hat_sich_erledigt": "Nothing to do",
+        "abgelehnt": "No – won't do it",
+        "ignoriert": "Ignored",
+        "notiz": "Note only"
       }
     },
     "waermetraeger": {
@@ -306,8 +312,8 @@
       }
     },
     "befund_ausblenden": {
-      "name": "Hide finding",
-      "description": "Hide a finding for some days (0 = show again).",
+      "name": "Postpone finding",
+      "description": "Postpone a finding for some days – same as “later” (0 = bring it back).",
       "fields": {
         "befund_id": {
           "name": "Finding",
@@ -315,7 +321,7 @@
         },
         "tage": {
           "name": "Days",
-          "description": ""
+          "description": "It stays collapsed under “Postponed” for that long."
         }
       }
     },
@@ -343,7 +349,7 @@
     },
     "befund_beantworten": {
       "name": "Answer a finding",
-      "description": "Answer a finding: intended (turns green, no longer counted as a problem), changed (hidden for 12 hours, shown again if it persists), note only, or reset.",
+      "description": "State of a finding like “To do” in peBs Assistent: open, to check, to clarify, waiting for answer, later (until the day given, 7 days without one), done (shown again if it still exists after 12 hours), nothing to do, no – won't do it, ignored – or change only the note. Closed and postponed findings no longer count as a problem.",
       "fields": {
         "befund_id": {
           "name": "Finding",
@@ -351,11 +357,15 @@
         },
         "antwort": {
           "name": "Answer",
-          "description": "gewollt, geaendert, notiz or zuruecksetzen."
+          "description": "offen, zu_pruefen, zu_klaeren, wartet, spaeter, erledigt, hat_sich_erledigt, abgelehnt, ignoriert or notiz. Older values still work: gewollt, geaendert, zuruecksetzen."
         },
         "notiz": {
           "name": "Reason / note",
-          "description": "Why it is like this or what was changed."
+          "description": "Why it is like this or what was changed. Leave empty to keep the current note."
+        },
+        "spaeter": {
+          "name": "Later – from",
+          "description": "For “later”: the day the finding comes back (from tomorrow, at most 2 years)."
         }
       }
     },

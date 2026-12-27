@@ -17,7 +17,7 @@ globalThis.document = { createElement: () => ({}) };
 require(path.join(__dirname, "..", "custom_components", "pebs_hausanalyse", "frontend", "hausanalyse-karte.js"));
 const {
   ordnen, miniMarkdown, esc, verlaufGruppen, zeitraumText, antwortText, zahlDe, stufe, messtempHilfe, ausblendenFrage, HausanalyseKarte,
-  bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage,
+  bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage, befundStand, antwortWort, statusWahl,
 } = globalThis.hausanalyseKarte;
 
 const bereiche = [
@@ -51,8 +51,24 @@ assert.equal(zeitraumText(eintraege[0]), "seit 04.12. 08:04 · besteht noch");
 assert.equal(zeitraumText(eintraege[1]), "03.12. 00:04 – 13:04 · danach nicht mehr festgestellt");
 assert.equal(zeitraumText(eintraege[2]), "01.12. 10:04 – 02.12. 00:04 · danach neuer Stand");
 assert.equal(antwortText(null), "");
-assert.ok(antwortText({ art: "gewollt", notiz: "Ventile <offen>", zeit: jetzt.toISOString() }).includes("So gewollt – „Ventile &lt;offen&gt;“ (04.12. 19:30)"));
-assert.ok(antwortText({ art: "geaendert", besteht: true }).includes("besteht aber weiterhin"));
+// ab 1.24.0: Stand wie bei „Zu tun“ – Antworten bis 1.23 (Verlauf) gelten weiter (gewollt = nichts zu tun, geaendert = erledigt)
+assert.ok(antwortText({ art: "gewollt", notiz: "Ventile <offen>", zeit: jetzt.toISOString() }).includes("nichts zu tun – „Ventile &lt;offen&gt;“ (04.12. 19:30)"));
+assert.ok(antwortText({ art: "geaendert", besteht: true }).includes("erledigt – <b>besteht aber weiterhin.</b>"));
+assert.ok(antwortText({ status: "erledigt", zu: true, offen: false, zeit: jetzt.toISOString() }).includes("erledigt (04.12. 19:30)"));
+assert.ok(antwortText({ status: "spaeter", offen: false, spaeter: "2027-01-04" }).includes("später – kommt"));
+assert.ok(antwortText({ status: "offen", offen: true, notiz: "nur so" }).includes("Notiz: „nur so“"));
+assert.equal(antwortText({ status: "offen", offen: true }), "");
+assert.deepEqual(befundStand({ art: "gewollt" }), { art: "gewollt", status: "hat_sich_erledigt", zu: true, offen: false });
+assert.equal(befundStand({ art: "geaendert", besteht: true }).status, "offen");
+assert.equal(befundStand(null).offen, true);
+assert.equal(antwortWort({ status: "hat_sich_erledigt", zu: true }), "nichts zu tun");
+assert.equal(antwortWort({ status: "offen", offen: true, besteht: true }), "erledigt – besteht aber weiterhin");
+{
+  const w = statusWahl("spaeter", "2027-01-04");
+  assert.ok(w.includes('<optgroup label="noch zu tun">') && w.includes('<optgroup label="abschließen">'));
+  assert.ok(w.includes('<option value="spaeter" selected>später – ab ') && w.includes('<option value="hat_sich_erledigt" >nichts zu tun</option>'));
+  assert.ok(statusWahl("offen").includes('<option value="spaeter" >später …</option>'));
+}
 
 // ---------------------------------------------------------------- Rückfragen an Claude
 assert.equal(bezugKey({ art: "befund", id: "strom.x" }), "befund:strom.x");
@@ -100,10 +116,19 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   karte._offen.set("b|heizung", true);
   karte.hass = hass;
   let html = karte.shadowRoot.innerHTML;
+  // ab 1.24.0: abgeschlossen („So gewollt“ = nichts zu tun) – zugeklappt unter „Erledigt“, die Zahl zählt nicht mit
+  assert.ok(html.includes("Keine offenen Befunde.") && html.includes('Erledigt <span class="g-zahl grau" title="zählt nicht mit">1</span>'));
+  assert.ok(!html.includes('<span class="t">H3: Komfort'));
+  karte._hBereich = new Set(["erledigt:heizung"]);
+  karte._zeichnen();
+  html = karte.shadowRoot.innerHTML;
   assert.ok(html.includes('<span class="lbl">Kosten: </span>keine, solange …'));
-  assert.ok(html.includes('<span class="euro">≈ 8 €/Jahr</span>') && html.includes('<span class="marke">gewollt</span>'));
-  assert.ok(html.includes('data-wert="gewollt"') && html.includes('data-wert="zuruecksetzen"'));
-  assert.ok(html.includes(">Ventile offen</textarea>"));
+  assert.ok(html.includes('<span class="euro">≈ 8 €/Jahr</span>') && html.includes('<span class="h-chip" title="Ventile offen">nichts zu tun am '));
+  assert.ok(html.includes('data-aktion="h-haken" data-id="heizung.komfort_an_climate.h3" data-wert="offen"'));
+  assert.ok(html.includes('<select class="st-wahl st-hat_sich_erledigt" data-hinweis="heizung.komfort_an_climate.h3"')
+    && html.includes('<option value="hat_sich_erledigt" selected>nichts zu tun</option>'));
+  assert.ok(html.includes("„Erledigt“ zuklappen") && !html.includes('data-wert="gewollt"') && !html.includes('data-aktion="ausblenden"'));
+  assert.ok(html.includes(">Ventile offen</textarea>") && html.includes('data-aktion="h-notiz"'));
   assert.ok(html.includes('data-k="verlauf"') && !html.includes('class="tag"'));
   // zugeklappte Erklärungen: oben „Wichtig zu wissen“ und „So funktioniert's“, ohne data-k (eigener Merker)
   assert.ok(html.includes('data-hilfe="allgemein"') && html.includes('data-hilfe="befunde"') && !html.includes('data-hilfe="allgemein" open'));
@@ -480,7 +505,10 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span></summary>`));
   assert.ok(html.includes('<span class="t">Grundlast: Messung unsicher</span></summary>'));
   assert.ok(html.includes('<span class="t">Haushaltsstrom: Vergleich noch unsicher</span></summary>'));
-  assert.ok(html.includes('<span class="t">So gewollt</span><span class="marke">gewollt</span></summary>'));
+  // abgeschlossen: nicht unter den offenen, sondern zugeklappt unter „Erledigt“; offene haben den Kreis zum Abhaken
+  assert.ok(!html.includes('<span class="t">So gewollt</span>') && html.includes('data-key="erledigt:strom"'));
+  assert.ok(html.includes('data-aktion="h-haken" data-id="strom.bilanz" data-wert="erledigt" data-vorher="offen"'));
+  assert.ok(html.includes('<select class="st-wahl st-offen" data-hinweis="strom.bilanz"'));
   // die Erklärung nennt die Stufen und wie gezählt wird
   assert.ok(html.includes("Warnung (orange, bitte prüfen)") && html.includes("zusammen ergeben sie die Zahlen oben"));
   console.log("Karte: alle Prüfungen bestanden");
