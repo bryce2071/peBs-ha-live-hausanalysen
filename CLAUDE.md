@@ -111,3 +111,8 @@ Tests: `python -m pytest -q tests`.
   (`www/peBs-menue-zahlen/peBs-menue-zahlen.js` in Home Assistant, Liste PUNKTE) – ändert sich hier, was zählt, dort mitziehen.
 - Hier: `zuTun`/`zahlChip` (Störungen + Warnungen, `sensor.hausanalyse_befunde` Attribut `anzahl`), Aufteilung `.g-summe`
   über den Bereichen, `details.bereich.mit-zahl` und `details.befund.zaehlt`.
+
+## Weitere zeigen: Ansicht bleibt stehen (ab 1.20.1)
+
+- Jeder Knopf, der Zeilen nachlädt („Weitere zeigen“, „Alle … zeigen“), bekommt das Attribut `data-pebs-weiter` (bei
+  Umschaltern nur zugeklappt). `PebsPosition` hält dann fest, was über dem Knopf steht; die neuen Zeilen wachsen nach unten.

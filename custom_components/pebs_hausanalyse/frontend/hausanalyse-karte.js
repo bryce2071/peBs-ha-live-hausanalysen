@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.20.0";
+  const VERSION = "1.20.1";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -528,6 +528,8 @@
   // Anfang zu sehen ist ({ ganz: true }: das ganze Element, wenn es passt); nur Sprünge aus einer anderen Karte dürfen
   // mit { oben: true } an den oberen Rand. Erkannt werden Elemente am Merkmal (data-…, id, name, for, href; sonst Tag und
   // Klassen) und ihrer Nummer darunter – so übersteht der Halt das Neuzeichnen (innerHTML).
+  // „Weitere zeigen“ (Attribut data-pebs-weiter am Knopf, bei Umschaltern nur im zugeklappten Zustand): gehalten wird,
+  // was über dem Knopf steht, nicht der Knopf oder das Nächste – neue Zeilen wachsen nach unten, die Ansicht bleibt stehen.
   // Einbinden: PebsPosition.anbinden(this.shadowRoot) direkt nach attachShadow; mehrfaches Anbinden schadet nicht.
   class PebsPosition {
     static anbinden(wurzel) {
@@ -738,6 +740,9 @@
       kette.sort((a, b) => b.sel.includes("[") - a.sel.includes("["));
       const oben = this.obenFinden();
       if (oben) kette.push(oben); // zur Not: was oben im Bild ist
+      const weiter = pfad.find((n) => n?.nodeType === 1 && n.hasAttribute?.("data-pebs-weiter"));
+      const fest = weiter ? this.darueber(weiter) : null;
+      if (fest) kette.splice(0, kette.length, fest);
       if (!kette.length) return;
       PebsPosition.alle.add(this);
       this.anschliessen();
@@ -745,6 +750,18 @@
       this.halt = { kette, seit: jetzt, ende: jetzt + PebsPosition.FENSTER, max: jetzt + PebsPosition.MAX,
         hoehe: host.getBoundingClientRect().height || 0 };
       this.wecker();
+    }
+
+    // Was über einem Knopf „Weitere zeigen“ steht (am Knopf hochsteigen, bis davor etwas mit Merkmal kommt)
+    darueber(knopf) {
+      for (let n = knopf; n && n.getRootNode?.() === this.wurzel; n = n.parentElement) {
+        const oben = n.getBoundingClientRect().top;
+        for (let v = n.previousElementSibling; v; v = v.previousElementSibling) {
+          const k = v.getBoundingClientRect().bottom <= oben + 1 ? this.eintrag(v) : null;
+          if (k) return { ...k, danach: null, davor: null };
+        }
+      }
+      return null;
     }
 
     eintrag(el) {
@@ -3655,7 +3672,7 @@
         }
       }
       const mehr = VERLAUF_TAGE.find((t) => t > v.tage);
-      html += `<div class="knoepfe">${mehr ? `<button data-aktion="verlauf_laden" data-wert="${mehr}">Ältere laden (${mehr} Tage)</button>` : ""}</div>`;
+      html += `<div class="knoepfe">${mehr ? `<button data-aktion="verlauf_laden" data-wert="${mehr}" data-pebs-weiter>Ältere laden (${mehr} Tage)</button>` : ""}</div>`;
       html += `<div class="fuss">Gespeichert sind ${esc(v.gespeichert)} Einträge${v.aeltester ? ` seit ${esc(tagKurz(new Date(v.aeltester)))}` : ""}`
         + ` – ${this._verlaufLaedt ? "lädt …" : `Stand ${esc(uhr(new Date(v.geladen)))}`}.</div>`;
       return `${html}</div></details>`;
