@@ -10,6 +10,7 @@ Domain `pebs_hausanalyse`, Karte `custom:hausanalyse-karte`.
 - Geführte Heizkörper-Messung mit Anlegefühlern, Typenschild-Fotos je Gerät, Rückfragen an Claude.
 - Wärmepumpe genauer: Abgleich der Strommessungen mit dem Netzzähler, Plausibilität der Wärmemengen, COP jetzt und
   Effizienz je Kelvin Vorlauf aus Durchfluss × Spreizung mit Glykol (ab 1.8.0, siehe unten).
+- Grundlast: geprüfter Wert aus der Integration peBs Grundlast, sonst eigene Nachtrechnung (ab 1.7.0, siehe unten).
 
 ## Thema → Datei
 
@@ -27,7 +28,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | COP-Verlauf (Schätzung der Steuerung) | `analyse/wp_cop.py`, Karte | `verlauf`, `ergaenzen`, `_copVerlaufHtml`, `copPunkte` |
 | Räume, Heizkörper, Thermostate | `analyse/raeume.py` | `raum_ist`, `raum_soll` |
 | Heizkörper-Messung | `analyse/messung.py` | `plan_erstellen`, `schritt`, `bewerten`, `ansicht` |
-| Stromverbrauch, Treiber, Grundlast | `analyse/strom.py`, `analyse/energie.py` | `grundlast_befunde`, `gesamtverbrauch` |
+| Stromverbrauch, Treiber, Grundlast | `analyse/strom.py`, `analyse/energie.py` | `grundlast_befunde`, `grundlast_aus_integration`, `gesamtverbrauch` |
 | PV, Akku | `analyse/pv.py` | `analysieren` |
 | Wallbox, E-Auto | `analyse/mobilitaet.py` | `analysieren` |
 | Haushaltsgeräte und ihre Läufe | `analyse/geraete.py` | `laeufe` |
@@ -206,6 +207,32 @@ Tests: `python -m pytest -q tests`.
   `test_messung_ohne_volumenstrom_bleibt_still`) mit Testdaten `hausdaten.mit_messung`; Karte in `tests/karte_test.js`.
 - Erklärt zugeklappt unter „Wichtig zu wissen“ (`_hilfeAllgemein`, Punkt „Wärmepumpe genauer gemessen (seit 1.8)“ direkt
   nach dem COP-Verlauf, seit 1.25.1). Ändern sich Namen von Kennzahlen oder Befunden, dort mitziehen.
+
+## Grundlast aus peBs Grundlast (ab 1.7.0)
+
+- Wunsch des Nutzers (5.12.2026): die Grundlast zuverlässig messen. Dafür gibt es die eigene Integration peBs Grundlast
+  (Repo peBs-Grundlast, Domain `pebs_grundlast`): Grundlast aus ruhigen Nächten, jede Messquelle gegen den offiziellen
+  Zähler geprüft. Die Hausanalyse übernimmt deren Wert.
+- Einstellung `grundlast_quelle` im Abschnitt `strom` (Feld nach `netz_leistung`, Sensor mit Klasse `power`).
+  `erkennung.py` schlägt die Entität mit Plattform `pebs_grundlast` und unique_id `pebs_grundlast_wert` vor. Beim Nutzer
+  auf `sensor.grundlast` gesetzt (5.12.2026).
+- `analyse/strom.py`: Ist `grundlast_quelle` gesetzt, rechnet `grundlast_aus_integration` statt der eigenen Nachtrechnung
+  (nachts 1–5 Uhr ohne Wärmepumpe und Wallbox, bleibt ohne die Einstellung als Ersatz):
+  - Mit Wert: `grundlast_befunde` (Kennzahl „Grundlast nachts“, Befunde `grundlast_gestiegen`/`grundlast_hoch`) mit
+    `vorher_w` als Vergleich; im „Warum“ die einzeln gemessenen Geräte (`bekannte_geraete`) und der unbekannte Rest
+    (`unbekannt_w`).
+  - Ohne Wert bei Messqualität `unplausibel`, `keine_leistung` oder `keine_daten` (`UNSICHER`): Kennzahl „unsicher“ und
+    Befund `grundlast_messung` (Stufe hinweis, „Grundlast: Messung unsicher“, Text = Attribut `hinweis`, Kosten
+    `NUR_AUSWERTUNG`, Tipp: PIN am offiziellen Zähler bzw. Stromwandler prüfen lassen).
+  - Sonst Kennzahl „–“ („noch zu wenig ruhige Nächte“ bzw. „noch keine Auswertung“).
+- Gelesene Attribute: `qualitaet`, `hinweis`, `vorher_w`, `bekannte_geraete`, `unbekannt_w` – ändern sie sich in peBs
+  Grundlast, hier mitziehen (dort in der CLAUDE.md unter „Entitäten, Attribute, Dienst“ vermerkt).
+- Stand beim Nutzer (5.12.2026, unverändert am 28.12.2026): noch kein geprüfter Wert (FRITZ-Lesekopf ohne PIN,
+  Fronius-Smartmeter misst 40–46 % zu wenig) – die Hausanalyse zeigt deshalb „Grundlast: Messung unsicher“.
+- Im Dashboard „Haus“, Tab „Hausanalyse“, steht direkt nach „Kennzahlen“ eine eigene Gruppe „Grundlast“ mit den
+  Sensoren von peBs Grundlast (beschrieben in deren CLAUDE.md); die Kachel „Grundlast nachts“ hier blieb.
+- Noch nicht in den zugeklappten Erklärungen der Karte beschrieben (stammt aus der Zeit vor 1.9.0).
+- Tests: `tests/test_analyse.py` (`test_grundlast_aus_peBs_grundlast`, `test_grundlast_messung_unsicher`).
 
 ## COP-Verlauf der Wärmepumpe (ab 1.22.0)
 
