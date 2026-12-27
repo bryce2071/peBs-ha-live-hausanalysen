@@ -170,3 +170,14 @@ Tests: `python -m pytest -q tests`.
   dadurch ersetzt und bleibt ausgeschaltet: Sie hat offene Fenster nach jedem Neustart fälschlich auf „zu“ gesetzt.
 - Öffnungszeit, Schließzeit, Zähler und „Geöffnet seit“ je Fenster gab es schon vorher als Helfer. Nach einer Berichtigung
   zählt „Geöffnet seit“ ab der Berichtigung.
+
+## „Antworten“ unter Claudes Antwort (ab 1.18.0, eigene Rückfragen)
+
+- Wunsch des Nutzers (20.12.2026): direkt unter Claudes Antwort antworten können, ohne woandershin zu springen.
+- „Antworten“ steht unter der neuesten beantworteten Rückfrage je Bezug (`_rfAntwortenMoeglich`, neueste nach
+  `erstellt`). Das Feld (`_rfAntwortFormHtml(x, platz)`) öffnet sich nur dort, wo getippt wurde – dieselbe Rückfrage
+  steht oben in der Liste und beim Bereich bzw. Befund: Schlüssel „Ort|Rückfrage“ in `_rfAntwortAuf` (Ort „oben“ =
+  Liste „Rückfragen an Claude“, „b“ = beim Bereich/Befund, „v“ = Verlauf; `_auftraegeHtml(bezug, ort)`), Entwurf
+  unter `antwort:<Ort>:<id>`, Meldung direkt unter der Rückfrage. Gesendet über `_rfFragen` (`data-auf`/`data-ort`)
+  als neue Rückfrage zum selben Bezug; Claude bekommt die letzten Fragen und Antworten dazu als `frueher`. Hilfe in
+  `_hilfeRueckfragen` und `_hilfeAllgemein`; Test in `tests/karte_test.js` („Antworten: …“).
