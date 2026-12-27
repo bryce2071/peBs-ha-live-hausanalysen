@@ -235,8 +235,12 @@ Tests: `python -m pytest -q tests`.
   Messwerte bewusst nicht hier (Repo öffentlich, siehe „Veröffentlichung“).
 - Im Dashboard „Haus“, Tab „Hausanalyse“, steht direkt nach „Kennzahlen“ eine eigene Gruppe „Grundlast“ mit den
   Sensoren von peBs Grundlast (beschrieben in deren CLAUDE.md); die Kachel „Grundlast nachts“ hier blieb.
-- Noch nicht in den zugeklappten Erklärungen der Karte beschrieben (stammt aus der Zeit vor 1.9.0).
-- Tests: `tests/test_analyse.py` (`test_grundlast_aus_peBs_grundlast`, `test_grundlast_messung_unsicher`).
+- Erklärt zugeklappt unter „Wichtig zu wissen“ (`_hilfeAllgemein`, Punkt „Grundlast aus peBs Grundlast (seit 1.7)“
+  direkt nach „Wärmepumpe genauer gemessen“, seit 1.25.2 auf Wunsch des Nutzers vom 28.12.2026). Die Gruppe „Grundlast“
+  im Dashboard hat dazu die zugeklappte Erklärung „So funktioniert die Grundlast-Messung“ – der Punkt verweist darauf.
+  Ändern sich Namen von Kennzahl, Befunden oder Einstellung, an beiden Stellen mitziehen.
+- Tests: `tests/test_analyse.py` (`test_grundlast_aus_peBs_grundlast`, `test_grundlast_messung_unsicher`), Karte in
+  `tests/karte_test.js` (Erklärung).
 
 ## COP-Verlauf der Wärmepumpe (ab 1.22.0)
 

@@ -138,6 +138,9 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   // „Wichtig zu wissen“ erklärt auch die genauere Messung der Wärmepumpe (seit 1.8, erklärt ab 1.25.1)
   assert.ok(karte.shadowRoot.innerHTML.includes("<b>Wärmepumpe genauer gemessen (seit 1.8):</b>")
     && karte.shadowRoot.innerHTML.includes("„Abgleich mit dem Netzzähler“") && karte.shadowRoot.innerHTML.includes("„Je Kelvin weniger Vorlauf“"));
+  // „Wichtig zu wissen“ erklärt auch die Grundlast aus peBs Grundlast (seit 1.7, erklärt ab 1.25.2)
+  assert.ok(karte.shadowRoot.innerHTML.includes("<b>Grundlast aus peBs Grundlast (seit 1.7):</b>")
+    && karte.shadowRoot.innerHTML.includes("„Grundlast: Messung unsicher“"));
   karte._hilfeOffen.delete("allgemein");
   karte._zeichnen();
   html = karte.shadowRoot.innerHTML;
