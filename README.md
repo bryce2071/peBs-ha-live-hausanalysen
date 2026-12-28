@@ -7,7 +7,7 @@ Dazu kommt eine **geführte Heizkörper-Messung mit Anlegefühlern** (z. B. SONO
 Heizkörper ankommt und ob ein Raum vom Flur-Heizkörper abhängt – mit Ergebnis und was zu tun ist.
 
 Zu jedem Befund, jedem Bereich und allgemein lassen sich **Rückfragen an Claude** stellen – beantwortet von der
-Claude-Aufgabe des [peBs Assistenten](https://github.com/bryce2071/peBs-Assistent), mit Vorschlägen, die man mit einem
+Claude-Aufgabe des [peBs Assistenten](https://github.com/bryce2071/peBs-ha-assistent), mit Vorschlägen, die man mit einem
 Tipp übernimmt.
 
 *English: Hourly whole-house analysis for Home Assistant (heat pump, radiators and rooms, PV, battery, wallbox, EV,
@@ -77,7 +77,7 @@ kein solches Gerät). Per Dienst: `pebs_hausanalyse.geraet_ausblenden` mit `gera
 jedes Bereichs, zur Heizkörper-Messung und oben unter *Rückfragen an Claude* allgemein eine Frage oder ein Auftrag an
 Claude stellen – sofort, in 1–12 Stunden, heute Mittag, heute Abend, morgen früh oder mit dem nächsten geplanten Lauf.
 
-- Beantwortet wird von der geplanten Claude-Aufgabe des [peBs Assistenten](https://github.com/bryce2071/peBs-Assistent)
+- Beantwortet wird von der geplanten Claude-Aufgabe des [peBs Assistenten](https://github.com/bryce2071/peBs-ha-assistent)
   – dieselbe, die dort Dokumente auswertet. Ein eigener Token ist nicht nötig: Für „sofort“ bittet die Integration den
   Assistenten über `pebs_assistent.claude_starten`, die Aufgabe zu starten (mit dessen Sammelpause und Stundengrenze;
   im Text des Starts steht „hausanalyse-auftraege ids=…“). Ohne Token kommt die Rückfrage beim nächsten geplanten Lauf
@@ -117,7 +117,7 @@ Claude stellen – sofort, in 1–12 Stunden, heute Mittag, heute Abend, morgen 
 ## Installation
 
 1. **Einstellungen → Marketplace → ⋮ → Benutzerdefinierte Repositories** und
-   `https://github.com/bryce2071/peBs-hausanalyse-live-ha` als **Integration** hinzufügen.
+   `https://github.com/bryce2071/peBs-ha-live-hausanalysen` als **Integration** hinzufügen.
 2. „peBs Hausanalyse Live“ installieren und Home Assistant neu starten.
 3. **Einstellungen → Geräte & Dienste → Integration hinzufügen → peBs Hausanalyse Live**: Wohnfläche, Personen, Baujahr.
    Zähler und Sensoren werden aus den Energie-Einstellungen und typischen Namen erkannt.

@@ -3,7 +3,7 @@
 Rückfragen aus „peBs Hausanalyse Live“ (zu einem Befund, einem Bereich, zur Heizkörper-Messung oder allgemein)
 beantwortet die geplante Claude-Aufgabe des **peBs Assistenten** – dieselbe, die dort die Dokumente auswertet und auch
 die Rückfragen aus „peBs Versicherungen & Verträge“ beantwortet (Vorlage: `docs/auswertung-vorlage.md` im Repository
-peBs-Assistent, dort Schritt 6). Eine eigene Aufgabe oder ein eigener Token ist nicht nötig:
+peBs-ha-assistent, dort Schritt 6). Eine eigene Aufgabe oder ein eigener Token ist nicht nötig:
 
 - **Sofort:** Die Integration bittet den Assistenten über `pebs_assistent.claude_starten`, die Aufgabe zu starten. Er
   startet nach einer kurzen Sammelpause, bei einem laufenden Lauf direkt danach, und fragt vorher mit

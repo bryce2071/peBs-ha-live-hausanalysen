@@ -54,6 +54,8 @@ Tests: `python -m pytest -q tests`.
 
 ## Versionsnummern und Releases
 
+- Umbenannt am 28.12.2026: Das Repo hieß bis dahin `peBs-hausanalyse-live-ha`. GitHub leitet alte Adressen weiter; der Marketplace
+  behält in Home Assistant Ordner, Domain und Karten-Adresse unverändert – dort heißt also nichts neu.
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
 - Die Nummer steht an diesen Stellen und muss überall gleich sein:
   - `custom_components/pebs_hausanalyse/manifest.json` („version“)
@@ -63,7 +65,7 @@ Tests: `python -m pytest -q tests`.
 - Ohne neue Nummer gibt es kein Release, und der Marketplace in Home Assistant bietet kein Update an; die Action schlägt dann fehl. Tags und Releases nicht von Hand anlegen oder verschieben.
 - Meldet die Prüfung „HACS / Marketplace“ „invalid 'hacs.json'“, obwohl `hacs.json` unverändert ist, konnte sie die Datei
   nur nicht von raw.githubusercontent.com laden (so am 27.12.2026): den Job neu starten (`gh run rerun <id> --failed`).
-- In Home Assistant installieren: warten, bis GitHub das Release in der Liste zeigt (`gh api repos/bryce2071/peBs-hausanalyse-live-ha/releases --jq '.[0].tag_name'` ergibt `x.y.z`; das dauert manchmal einige Minuten, vorher sieht es der Marketplace nicht), dann im Marketplace `update_information` und `download` für dieses Repo, danach Home Assistant neu starten.
+- In Home Assistant installieren: warten, bis GitHub das Release in der Liste zeigt (`gh api repos/bryce2071/peBs-ha-live-hausanalysen/releases --jq '.[0].tag_name'` ergibt `x.y.z`; das dauert manchmal einige Minuten, vorher sieht es der Marketplace nicht), dann im Marketplace `update_information` und `download` für dieses Repo, danach Home Assistant neu starten.
 
 ## Erklärungen in der Karte
 
@@ -79,7 +81,7 @@ Tests: `python -m pytest -q tests`.
   Zusammenhang für die Aufgabe, Werte für `daten_lesen`); der Home-Assistant-Teil in `auftraege.py` (eigener Speicher
   `pebs_hausanalyse.<eintrag>.rueckfragen`, Dienste, Zeitplan, Sofort-Start über `pebs_assistent.claude_starten` und
   `claude_status`). Getestet in `tests/test_rueckfragen.py` mit den Attrappen aus `tests/ha_attrappe.py`.
-- Beantwortet werden die Rückfragen von der geplanten Claude-Aufgabe des peBs Assistenten (Repo peBs-Assistent,
+- Beantwortet werden die Rückfragen von der geplanten Claude-Aufgabe des peBs Assistenten (Repo peBs-ha-assistent,
   Vorlage `docs/auswertung-vorlage.md`). Ändern sich die Dienste `offene_auftraege`, `daten_lesen`, `auftrag_speichern`
   oder ihre Felder: `docs/rueckfragen-vorlage.md`, die Vorlage im Assistenten und die Anweisung der eingerichteten
   Aufgaben (planmäßig und Sofort) mit anpassen. Die ganze Anweisung muss unter 20.000 Zeichen bleiben (der Editor auf
@@ -269,7 +271,7 @@ Tests: `python -m pytest -q tests`.
     (nebeneinander, am Handy untereinander). Nur dann eine Aufgabe.
   - Anderes Datum, anderer Betrag, andere Nummer oder eine andere Person im Haushalt: kein Doppel, keine Frage.
 - Dokumente (Paperless, Synology Drive) prüft und löscht nur peBs Assistent; hier geht es um die eigenen Einträge.
-  Vorbild: Repo peBs-Assistent, `dubletten_logik.py`, `dubletten.py`, in der Karte `_dublettenHtml` und
+  Vorbild: Repo peBs-ha-assistent, `dubletten_logik.py`, `dubletten.py`, in der Karte `_dublettenHtml` und
   `_dubletteFrageHtml` (dort in der CLAUDE.md: „Dubletten ab“).
 - Diese Regel ist hier nur festgehalten. Was es in dieser Integration schon gegen Doppeltes gibt, steht oben; bei der
   nächsten passenden Änderung angleichen. Verlangt eine Regel oben ausdrücklich ein OK vor dem Löschen, vorher fragen.

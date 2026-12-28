@@ -14,11 +14,11 @@
     "http",
     "recorder"
   ],
-  "documentation": "https://github.com/bryce2071/peBs-hausanalyse-live-ha",
+  "documentation": "https://github.com/bryce2071/peBs-ha-live-hausanalysen",
   "integration_type": "service",
   "iot_class": "calculated",
-  "issue_tracker": "https://github.com/bryce2071/peBs-hausanalyse-live-ha/issues",
+  "issue_tracker": "https://github.com/bryce2071/peBs-ha-live-hausanalysen/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.25.3"
+  "version": "1.25.4"
 }
