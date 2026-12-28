@@ -296,6 +296,11 @@ Tests: `python -m pytest -q tests`.
   berichtigt den Kontakt direkt in ZHA, dadurch stimmen auch alle Anzeigen, Automationen und die Fenster-Analyse hier.
 - `sensor.fensterkontakte_pruefung`: „alle bestätigt“, „x noch unbestätigt“ oder „nicht aktiv“; Attribute `kontakte` und
   `korrekturen` (die letzten 10). Beides beginnt nach jedem Neustart neu.
+- Von Hand auf zu (seit 28.12.2026, Wunsch des Nutzers): Knopf „Das Fenster ist nicht geöffnet“ auf den Karten „… bitte
+  schließen“ der Startseite (Zeile `custom:pebs-fenster-zu-zeile` in `www/peBs-hinweis-ausblenden/`). Er ruft
+  `pyscript.fenster_ist_zu` auf, das den Kontakt in ZHA auf zu stellt. Lebenszeichen mit „offen“ ändern das nicht mehr, bis
+  der Kontakt selbst „zu“ meldet oder eine echte Bewegung kommt; gilt auch nach einem Neustart (Attribut `von_hand_seit`,
+  in der Karte „(von Hand)“). Andere Kontakte als die Aqara (Haustür): nur der angezeigte Zustand.
 - Das Skript nutzt Interna von ZHA. Steht dort nach einem Update „nicht aktiv“, zuerst das Skript prüfen.
 - Die Automation „Fenster & Türen: nach Neustart auf geschlossen setzen“ (mit `pyscript/kontakte_nach_neustart.py`) ist
   dadurch ersetzt und bleibt ausgeschaltet: Sie hat offene Fenster nach jedem Neustart fälschlich auf „zu“ gesetzt.
