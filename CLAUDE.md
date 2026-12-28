@@ -219,7 +219,7 @@ Tests: `python -m pytest -q tests`.
 ## Grundlast aus peBs Grundlast (ab 1.7.0)
 
 - Wunsch des Nutzers (5.12.2026): die Grundlast zuverlässig messen. Dafür gibt es die eigene Integration peBs Grundlast
-  (Repo peBs-Grundlast, Domain `pebs_grundlast`): Grundlast aus ruhigen Nächten, jede Messquelle gegen den offiziellen
+  (Repo peBs-ha-grundlastberechnung, Domain `pebs_grundlast`): Grundlast aus ruhigen Nächten, jede Messquelle gegen den offiziellen
   Zähler geprüft. Die Hausanalyse übernimmt deren Wert.
 - Einstellung `grundlast_quelle` im Abschnitt `strom` (Feld nach `netz_leistung`, Sensor mit Klasse `power`).
   `erkennung.py` schlägt die Entität mit Plattform `pebs_grundlast` und unique_id `pebs_grundlast_wert` vor. Beim Nutzer
@@ -398,7 +398,7 @@ Tests: `python -m pytest -q tests`.
   `familienaufgaben.verweise` für alle Karten der Seite (höchstens einmal je Minute, sofort nach dem Anlegen) und
   ersetzt nur den Hinweis; `angelegt(k)`: Liste aus Familienaufgaben vor dem Speicher des Geräts, erledigt → „· erledigt“,
   gelöscht → kein Hinweis. Gleich in allen peBs-Karten mit diesem Baustein – beim Übernehmen in neue Karten mitnehmen.
-  Beschreibung samt Abgleich für Karten mit älterem Baustein: CLAUDE.md im Repo peBs-ha_familytasks.
+  Beschreibung samt Abgleich für Karten mit älterem Baustein: CLAUDE.md im Repo peBs-ha-familienaufgaben.
 
 ## Veröffentlichung: Lizenz, Haftungsausschluss, keine echten Daten
 
