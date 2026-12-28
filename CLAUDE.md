@@ -301,6 +301,11 @@ Tests: `python -m pytest -q tests`.
   `pyscript.fenster_ist_zu` auf, das den Kontakt in ZHA auf zu stellt. Lebenszeichen mit „offen“ ändern das nicht mehr, bis
   der Kontakt selbst „zu“ meldet oder eine echte Bewegung kommt; gilt auch nach einem Neustart (Attribut `von_hand_seit`,
   in der Karte „(von Hand)“). Andere Kontakte als die Aqara (Haustür): nur der angezeigte Zustand.
+- Überwachung auf Fehlstellung und Fehlfunktion (seit 28.12.2026, Wunsch des Nutzers): Karte `custom:pebs-kontakt-pruefung`
+  im selben Bereich, dazu Protokoll aller Öffnungen und Schließungen, orange Zahl und Karte auf der Startseite. Code
+  `pyscript/fensterkontakte_auffaellig.py`, Beschreibung in Home Assistant unter `www/peBs-kontakt-pruefung/CLAUDE.md`. Das
+  Skript hier liefert dafür das Ereignis `pebs_kontakt` (`melden`). Für Auswertungen der Fenster wichtig: Rund um Neustarts
+  steht im Verlauf der ZHA-Kontakte 20 bis 60 Sekunden lang fälschlich „offen“.
 - Das Skript nutzt Interna von ZHA. Steht dort nach einem Update „nicht aktiv“, zuerst das Skript prüfen.
 - Die Automation „Fenster & Türen: nach Neustart auf geschlossen setzen“ (mit `pyscript/kontakte_nach_neustart.py`) ist
   dadurch ersetzt und bleibt ausgeschaltet: Sie hat offene Fenster nach jedem Neustart fälschlich auf „zu“ gesetzt.
