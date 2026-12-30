@@ -368,6 +368,14 @@ Tests: `python -m pytest -q tests`.
   Aquarium (Steuerung), Logs-Auswertung (misst den Start selbst); Fahrtenbuch und Dawarich warten schon selbst mit
   `async_at_started`; die übrigen haben beim Start keine solche Aufgabe.
 
+## Umrechnen im Hintergrund (ab 1.25.5)
+
+- Wunsch des Nutzers (30.12.2026): die Hänger beseitigen. Die Messung in peBs Logs-Auswertung (Reiter „Tempo“) zeigte bei
+  der stündlichen Analyse 1–8 Sekunden Stillstand in `datenquellen.py`: Gelesen wurde im Hintergrund, umgerechnet aber im
+  Hauptablauf. Seitdem laufen `_statistik_umrechnen` und `_verlauf_umrechnen` über `async_add_executor_job`.
+- Regel: Was über alle Statistikzeilen oder Zustände geht, nie im Hauptablauf rechnen; in diesen Funktionen nichts aus
+  `hass` anfassen (Zeitzone vorher holen). Test: `test_umrechnen_im_hintergrund`.
+
 ## Fragen an Claude als orange Zahl (ab 1.25.0, eigene Rückfragen)
 
 - Wunsch des Nutzers (27.12.2026): Alles, was er in Home Assistant in ein Claude-Feld eingibt, bekommt eine orange Zahl

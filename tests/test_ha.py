@@ -698,3 +698,30 @@ async def test_rueckfragen_dienste_status_und_einstellung(monkeypatch):
     gespeichert = ha_attrappe.Store.gespeichert["pebs_hausanalyse.e_rf.rueckfragen"]
     assert gespeichert["auftraege"][0]["vorschlaege"][0]["uebernommen"]
     a.async_stop()
+
+
+async def test_umrechnen_im_hintergrund(monkeypatch):
+    """Ab 1.25.5: Statistik und Verlauf werden nicht mehr im Hauptablauf umgerechnet (stand sonst bis zu 8 Sekunden)."""
+    hass = ha_attrappe.FakeHass()
+    t0 = dt.datetime(2026, 12, 1, tzinfo=UTC)
+    gerufen: list[str] = []
+
+    async def hintergrund(f, *a):
+        gerufen.append(getattr(f, "__name__", "partial"))
+        return f(*a)
+
+    class Recorder:
+        async_add_executor_job = staticmethod(lambda f, *a: hintergrund(f, *a))
+
+    zeilen = [{"start": (t0 + dt.timedelta(hours=h)).timestamp(), "sum": float(h)} for h in range(4)]
+    monkeypatch.setattr(hass, "async_add_executor_job", hintergrund)
+    monkeypatch.setattr(datenquellen, "get_instance", lambda _h: Recorder())
+    monkeypatch.setattr(datenquellen, "statistics_during_period", lambda *a: {"sensor.muster": zeilen})
+    monkeypatch.setattr(datenquellen.history, "get_significant_states", lambda *a, **k: {
+        "light.muster": [{"last_changed": t0, "state": "on"}, {"last_changed": t0 + dt.timedelta(hours=1), "state": "on"},
+                         {"last_changed": t0 + dt.timedelta(hours=2), "state": "off"}]}, raising=False)
+    erg, spruenge = await datenquellen.statistik(hass, ["sensor.muster"], t0, t0 + dt.timedelta(hours=4), "hour")
+    assert [z.delta for z in erg["sensor.muster"]] == [None, 1.0, 1.0, 1.0] and spruenge == {}
+    verlauf = await datenquellen.verlauf(hass, ["light.muster"], t0, t0 + dt.timedelta(hours=4))
+    assert [p[1] for p in verlauf["light.muster"]] == ["on", "off"]
+    assert "_statistik_umrechnen" in gerufen and "_verlauf_umrechnen" in gerufen

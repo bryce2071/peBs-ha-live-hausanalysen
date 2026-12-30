@@ -76,8 +76,8 @@ def zeilen_aus_statistik(
     tief = 0  # wie oft in Folge der Zähler unter dem letzten gültigen Stand lag
     dauer = PERIODE_DAUER[periode]
     grenze = SPRUNG_GRENZE[periode] * faktor
-    for r in sorted(roh, key=lambda x: _zeit(x["start"])):
-        beginn = _zeit(r["start"]).astimezone(tz)
+    for zeit, r in sorted(((_zeit(x["start"]), x) for x in roh), key=lambda x: x[0]):
+        beginn = zeit.astimezone(tz)
         summe = r.get("sum")
         delta = None
         if summe is not None and vorher_summe is not None:
@@ -124,7 +124,14 @@ async def statistik(
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Statistik (%s) für %s nicht lesbar", periode, ids)
         return {}, {}
-    tz = dt_util.get_default_time_zone()
+    # ab 1.25.5: Umrechnen im Hintergrund – bei allen Sensoren zusammen stand Home Assistant sonst bis zu 8 Sekunden
+    return await hass.async_add_executor_job(
+        _statistik_umrechnen, roh, periode, dt_util.get_default_time_zone(), start, faktoren)
+
+
+def _statistik_umrechnen(
+    roh: dict[str, Any] | None, periode: str, tz: dt.tzinfo, start: dt.datetime, faktoren: dict[str, float] | None,
+) -> tuple[dict[str, list[Zeile]], dict[str, int]]:
     ergebnis: dict[str, list[Zeile]] = {}
     spruenge: dict[str, int] = {}
     for eid, zeilen in (roh or {}).items():
@@ -148,7 +155,13 @@ async def verlauf(hass: HomeAssistant, ids: list[str], start: dt.datetime, ende:
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Verlauf für %s nicht lesbar", ids)
         return {}
-    tz = dt_util.get_default_time_zone()
+    return await hass.async_add_executor_job(  # ab 1.25.5 im Hintergrund, wie bei der Statistik
+        _verlauf_umrechnen, roh, dt_util.get_default_time_zone(), start, attribute)
+
+
+def _verlauf_umrechnen(
+    roh: dict[str, Any] | None, tz: dt.tzinfo, start: dt.datetime, attribute: bool,
+) -> dict[str, list[Punkt]]:
     ergebnis: dict[str, list[Punkt]] = {}
     for eid, zustaende in (roh or {}).items():
         punkte: list[Punkt] = []
