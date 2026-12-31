@@ -417,3 +417,25 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   README stehen lassen.
 - Tests, Beispiele und Kommentare nur mit erfundenen Namen und Orten (z. B. „Musterstadt“): keine echten Namen,
   Adressen, Koordinaten, Kennzeichen, Vertrags- oder Versichertennummern, Zugangsdaten oder Messwerte.
+
+## Fragezeichen und Zahnrad (ab 1.26.0, gemeinsamer Baustein `PebsLeiste`)
+
+- Regel des Nutzers für alle peBs-Karten (30.12.2026, Muster: peBs FRITZ!Box-Infos 1.14.0): Erklärungen stehen nur hinter
+  einem Fragezeichen, Einstellungen nur hinter einem Zahnrad – beide rechts außen in einer schmalen Zeile über der Karte.
+  Der Bereich geht direkt darunter auf: Erklärungen grün umrandet, Einstellungen blau (`#1976d2`).
+- Bausteine `PebsKlappen` und `PebsLeiste` (unverändert aus peBs Familienaufgaben 1.25.0, Stand wie peBs-ha-youtube
+  1.26.5) stehen nach „✕ zum Leeren“. `PebsKlappen.anbinden(shadowRoot)` im Konstruktor – gilt für jedes `<details>`;
+  die eigenen Pfeile der Karte (`summary > ha-icon.pfeil`, `.pebs-hilfe-pfeil`) sind ausgeblendet bzw. entfernt.
+- `_zeichnen()` ruft nach `shadowRoot.innerHTML = …` `_plZeichnen()`: `hilfe` = [„Zu dieser Karte“, `_hilfeBefunde()`],
+  [„Allgemein“, `_hilfeAllgemein()`]. Eigene Einstellungen hat die Karte nicht (Geräte & Dienste): kein `einst`;
+  `pebsEinstellungenPlatz()` = `PebsLeiste.platz(this)` für die Schalter von „peBs Menü-Zahlen“, `pebsVersion`.
+- Die Karte steht im Dashboard dreimal im selben Tab (`messung: false`, `nur_messung`, `nur_messtemperatur`): Die Zeile
+  bekommt nur die Hauptkarte. `nur_messung` und `nur_messtemperatur` haben keine Zeile und geben für Menü-Zahlen `null`.
+- Kleines Fragezeichen am Kasten (`_hilfeK`, wie in den anderen Karten seit 31.12.2026): „Rückfragen an Claude“
+  (`rueckfragen`) und „Heizkörper-Messung“ (`messung`) – Knopf in der Überschrift (`summary`), Text am Anfang des Inhalts.
+  Abweichung vom gemeinsamen `_hilfeK` nur hier: Steht der Knopf in der Überschrift eines zugeklappten Kastens, klappt der
+  Tipp den Kasten mit auf. Der ältere Knopf `mt_hilfe` der Messtemperatur blieb.
+- Geprüft am 31.12.2026: Tests (`pytest`, `tests/karte_test.js`) und im Test-Browser (echtes Chrome, erfundene Daten,
+  fast leere Karte): Zeile nur an der Hauptkarte, beide Abschnitte, kleine Fragezeichen öffnen und bleiben nach dem
+  Neuzeichnen offen, Handy-Breite ohne Querrollen. Nicht geprüft: Karte mit Befunden und Bereichen im Bild (Abstand des
+  Doppelpfeils in den Befund-Zeilen), `nur_messtemperatur`, echtes Home Assistant.

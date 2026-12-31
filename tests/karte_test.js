@@ -130,18 +130,17 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(html.includes("„Erledigt“ zuklappen") && !html.includes('data-wert="gewollt"') && !html.includes('data-aktion="ausblenden"'));
   assert.ok(html.includes(">Ventile offen</textarea>") && html.includes('data-aktion="h-notiz"'));
   assert.ok(html.includes('data-k="verlauf"') && !html.includes('class="tag"'));
-  // zugeklappte Erklärungen: oben „Wichtig zu wissen“ und „So funktioniert's“, ohne data-k (eigener Merker)
-  assert.ok(html.includes('data-hilfe="allgemein"') && html.includes('data-hilfe="befunde"') && !html.includes('data-hilfe="allgemein" open'));
-  karte._hilfeOffen.add("allgemein");
-  karte._zeichnen();
-  assert.ok(karte.shadowRoot.innerHTML.includes('data-hilfe="allgemein" open'));
+  // Erklärungen (ab 1.26.0): „Wichtig zu wissen“ und „So funktioniert's“ stehen nicht mehr in der Karte, sondern hinter dem
+  // Fragezeichen über ihr (Baustein PebsLeiste)
+  assert.ok(!html.includes('data-hilfe="allgemein"') && !html.includes('data-hilfe="befunde"'));
+  const allgemein = karte._hilfeAllgemein();
+  assert.ok(allgemein.includes('data-hilfe="allgemein"') && karte._hilfeBefunde().includes('data-hilfe="befunde"'));
+  assert.ok(allgemein.includes("<b>Fragezeichen und Zahnrad (neu in 1.26):</b>") && allgemein.includes("<b>Kleines Fragezeichen am Kasten (neu in 1.26):</b>"));
   // „Wichtig zu wissen“ erklärt auch die genauere Messung der Wärmepumpe (seit 1.8, erklärt ab 1.25.1)
-  assert.ok(karte.shadowRoot.innerHTML.includes("<b>Wärmepumpe genauer gemessen (seit 1.8):</b>")
-    && karte.shadowRoot.innerHTML.includes("„Abgleich mit dem Netzzähler“") && karte.shadowRoot.innerHTML.includes("„Je Kelvin weniger Vorlauf“"));
+  assert.ok(allgemein.includes("<b>Wärmepumpe genauer gemessen (seit 1.8):</b>")
+    && allgemein.includes("„Abgleich mit dem Netzzähler“") && allgemein.includes("„Je Kelvin weniger Vorlauf“"));
   // „Wichtig zu wissen“ erklärt auch die Grundlast aus peBs Grundlast (seit 1.7, erklärt ab 1.25.2)
-  assert.ok(karte.shadowRoot.innerHTML.includes("<b>Grundlast aus peBs Grundlast (seit 1.7):</b>")
-    && karte.shadowRoot.innerHTML.includes("„Grundlast: Messung unsicher“"));
-  karte._hilfeOffen.delete("allgemein");
+  assert.ok(allgemein.includes("<b>Grundlast aus peBs Grundlast (seit 1.7):</b>") && allgemein.includes("„Grundlast: Messung unsicher“"));
   karte._zeichnen();
   html = karte.shadowRoot.innerHTML;
   await karte._verlaufLaden(14);
@@ -390,7 +389,14 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   // oben: Rückfragen an Claude, zugeklappt – ohne offene allgemeine Frage keine orange Zahl (h3 ist gelesen)
   assert.ok(html.includes('data-k="rueckfragen"><summary>') && html.includes("1 neue Antwort · 2 in Arbeit"));
   assert.ok(!html.split('data-k="rueckfragen"><summary>')[1].split("</summary>")[0].includes("pebs-claude-zahl"));
-  assert.ok(html.includes('data-hilfe="rueckfragen"'));
+  // kleines Fragezeichen am Kasten (ab 1.26.0): Knopf in der Überschrift, Erklärung zugeklappt direkt darunter
+  assert.ok(html.includes('class="hk-knopf" data-hk="rueckfragen"') && html.includes('<div class="hk-text" data-hk-text="rueckfragen" hidden>'));
+  karteRf._hkOffen.add("rueckfragen");
+  karteRf._zeichnen();
+  assert.ok(karteRf.shadowRoot.innerHTML.includes('class="hk-knopf an" data-hk="rueckfragen"') && karteRf.shadowRoot.innerHTML.includes('<div class="hk-text" data-hk-text="rueckfragen">'));
+  karteRf._hkOffen.delete("rueckfragen");
+  karteRf._zeichnen();
+  html = karteRf.shadowRoot.innerHTML;
   // orange Zahl (ab 1.25): am Befund (h1), am Bereich die Summe (h1 + h2), an der Frage zum Bereich (h2), an der Messung
   // (h4); die grünen Marker „neue Antwort“/„Rückfrage offen“ gibt es nicht mehr
   const cz = (ids, n) => `<span class="pebs-claude-zahl" data-cz="${ids}" title="${n === 1 ? "1 Frage" : `${n} Fragen`} an Claude – offen `
@@ -398,7 +404,8 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger, als die Wallbox lädt</span>${cz("h1", 1)}`));
   assert.ok(html.includes(`${cz("h1 h2", 2)}<span class="chips"><span class="chip"`));
   assert.ok(html.includes(`Frage an Claude zu „Strom &amp; Verbrauch“${cz("h2", 1)}</summary>`));
-  assert.ok(html.includes(`<span class="unter">geführte Messung mit Anlegefühlern</span></span>${cz("h4", 1)}<ha-icon class="pfeil"`));
+  assert.ok(html.includes(`<span class="unter">geführte Messung mit Anlegefühlern</span></span><button type="button" class="hk-knopf" data-hk="messung"`)
+    && html.includes(`</button>${cz("h4", 1)}<ha-icon class="pfeil"`));
   assert.ok(!html.includes("rf-chip"));
   // Antwort mit Zeilenumbruch und maskiertem HTML, Quellen, Vorschlag, Weitergeben
   assert.ok(html.includes("Der Zähler &lt;misst&gt; zu wenig.<br>Zweite Zeile."));
@@ -521,7 +528,8 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(html.includes('data-aktion="h-haken" data-id="strom.bilanz" data-wert="erledigt" data-vorher="offen"'));
   assert.ok(html.includes('<select class="st-wahl st-offen" data-hinweis="strom.bilanz"'));
   // die Erklärung nennt die Stufen und wie gezählt wird
-  assert.ok(html.includes("Warnung (orange, bitte prüfen)") && html.includes("zusammen ergeben sie die Zahlen oben"));
+  { const erkl = karteSt._hilfeBefunde() + karteSt._hilfeAllgemein(); // ab 1.26.0 hinter dem Fragezeichen über der Karte
+    assert.ok(erkl.includes("Warnung (orange, bitte prüfen)") && erkl.includes("zusammen ergeben sie die Zahlen oben")); }
   console.log("Karte: alle Prüfungen bestanden");
 })().catch((err) => {
   console.error(err);
