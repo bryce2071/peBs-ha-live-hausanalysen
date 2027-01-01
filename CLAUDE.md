@@ -567,3 +567,11 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Dazu behoben: In Handybreite schob ein langer Titel den Betrag aus dem Bild (Querrollen) – die Befund-Zeile bricht
   jetzt um (`flex-wrap`), der Betrag steht rechts (`margin-left: auto`).
 - Hilfe: „Wichtig zu wissen“ („„Stand“ als Feld mit Liste (neu in 1.31)“). Test: `tests/karte_test.js`.
+
+## „Verbesserung“ im peBs Assistenten (ab 1.32.0)
+
+- Entscheidung des Nutzers (1.1.2027, nach zwei Beispielen und der Stufe vor jeder Zeile): Befunde der Stufe
+  „Verbesserung“ (`hinweis`) stehen auch im Assistenten, „Info“ bleibt in der Karte. `assistent.ZAEHLT` =
+  hinweis, warnung, alarm; Reihenfolge `RANG` (Störung, Warnung, Verbesserung). Die Menü-Zahl bei „Haus“ zählt
+  unverändert nur warnung/alarm – `ZAEHLT` im Assistenten ist davon unabhängig.
+- Karte: `imBerater` in `_befundHtml` gilt für dieselben drei Stufen (auch `stufe_vorher`).

@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.31.0";
+  const VERSION = "1.32.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -3359,6 +3359,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Auch „Verbesserung“ im Persönlichen Assistenten (neu in 1.32):</b> Befunde der Stufe <b>Verbesserung</b> beantwortest du jetzt ebenfalls im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ – wie schon Warnungen und Störungen. Sie haben hier statt Kreis, „Stand“ und Notiz den Knopf „Im Berater entscheiden“, der direkt zum Eintrag springt; dort steht vor dem Titel, was es ist („Verbesserung: …“). <b>Info</b> bleibt hier in der Karte: Das sind reine Mitteilungen, bei denen es nichts zu entscheiden gibt. Die Zahl links bei „Haus“ zählt weiter nur Warnungen und Störungen.",
         "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Fragezeichen und Zahnrad (neu in 1.26):</b> „So funktioniert's“ und „Wichtig zu wissen“ stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte. Das <b>Zahnrad</b> daneben öffnet die Schalter „Im Menü mitzählen“; eigene Einstellungen hat diese Karte nicht – welche Zähler und Sensoren genutzt werden, steht weiter unter Einstellungen → Geräte &amp; Dienste. Beide Bereiche schließt du oben oder unten an der farbigen Zeile.",
@@ -3389,6 +3390,7 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>Auch „Verbesserung“ im Persönlichen Assistenten (neu in 1.32):</b> Befunde der Stufe <b>Verbesserung</b> beantwortest du jetzt ebenfalls im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ – wie schon Warnungen und Störungen. Sie haben hier statt Kreis, „Stand“ und Notiz den Knopf „Im Berater entscheiden“, der direkt zum Eintrag springt; dort steht vor dem Titel, was es ist („Verbesserung: …“). <b>Info</b> bleibt hier in der Karte: Das sind reine Mitteilungen, bei denen es nichts zu entscheiden gibt. Die Zahl links bei „Haus“ zählt weiter nur Warnungen und Störungen.",
         "<b>„Stand“ als Feld mit Liste (neu in 1.31):</b> „Stand“ ist kein schwarzes Auswahlfeld des Geräts mehr, sondern sieht aus wie „Gerätekategorie“ in der Geräteverwaltung: ein helles Feld mit dem jetzigen Stand und einem Pfeil. Antippen klappt darunter die Liste auf – <b>noch zu tun</b>, <b>abschließen</b> und deine <b>eigenen Antworten</b>, der jetzige Stand ist blau hinterlegt. Eine Zeile antippen speichert sofort (oben erscheint die Meldung mit „Rückgängig“); noch einmal aufs Feld tippen klappt die Liste ohne Änderung zu. Im Feld <b>Suchen oder neu …</b> darüber kannst du die Liste eingrenzen oder eine eigene Antwort eintippen: Passt sie zu keiner Zeile, steht unten „… als eigene Antwort anlegen“. Die Tastatur geht erst auf, wenn du ins Suchfeld tippst.",
         "<b>Jede Notiz wird gemerkt (neu in 1.30):</b> Nicht nur bei „stimmt nicht“: Was du im Feld unter „Stand“ als Grund oder Notiz schreibst, hält die Hausanalyse bei jedem Stand dauerhaft fest (die letzten 300 Antworten, mit Befund, Stand und Datum). Kommt derselbe Befund später wieder, steht blau hinterlegt dabei „Früher dazu geantwortet: 20.12. nichts zu tun – ‚…‘“. Claude bekommt die gemerkten Antworten bei jeder Rückfrage mit und soll nichts noch einmal empfehlen, was du schon abgelehnt oder erklärt hast. Ehrlich dazu: Die Hausanalyse selbst liest den Text nicht wie ein Mensch – sie zeigt ihn wieder an und gibt ihn an Claude weiter; von selbst zurückgestuft wird ein Befund nur nach zweimal „stimmt nicht“. Änderst du die Notiz oder den Stand, gilt die neue Antwort.",
         "<b>„i“ für nur zur Kenntnis (neu in 1.30):</b> Befunde, die weder gut noch schlecht sind, haben am Symbol jetzt ein kleines blaues, schräges „i“ statt gar keinem Punkt – so trägt jede Zeile eine Kennzeichnung: grün, rot oder „i“.",
@@ -3741,7 +3743,7 @@
       const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const id = esc(f.id);
       const entwurf = this._entwuerfe.has(f.id) ? this._entwuerfe.get(f.id) : (s.notiz || "");
-      const imBerater = this._imBerater() && (zaehlt || s.stufe_vorher === "warnung" || s.stufe_vorher === "alarm"); // ab 1.27.0
+      const imBerater = this._imBerater() && ["hinweis", "warnung", "alarm"].includes(s.stufe_vorher || f.stufe); // ab 1.27.0, ab 1.32.0 auch „Verbesserung“
       const haken = imBerater ? "" : `<button class="h-haken${zu ? " an" : ""}${ohneTun ? " ohne-tun" : ""}" data-aktion="h-haken" data-id="${id}" data-wert="${zu ? "offen" : "erledigt"}" `
         + `data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="${zu ? `Wieder öffnen (jetzt „${esc(STATUS_NAME[st] || st)}“)` : "Erledigt"}" `
         + `aria-label="${zu ? "Wieder öffnen" : "Als erledigt abhaken"}"><ha-icon icon="${zu ? ohneTun || "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon></button>`;

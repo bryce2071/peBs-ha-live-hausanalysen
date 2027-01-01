@@ -33,23 +33,25 @@ def _auftraege() -> list[dict]:
 
 def test_gruppen_und_jedes_thema_nur_einmal():
     bef, vor, _eigene = assi.gruppen(_befunde(), BEREICHE, _auftraege(), HEUTE, True)
-    assert [e["id"] for e in bef["eintraege"]] == ["heizung.b", "heizung.a"]  # Störung zuerst, Hinweise gar nicht
+    assert [e["id"] for e in bef["eintraege"]] == ["heizung.b", "heizung.a", "heizung.c"]  # Störung, Warnung, Verbesserung
+    assert bef["eintraege"][2]["titel"] == "Verbesserung: nur ein Hinweis"
+    assert "vorschlag:r1:2" in [x["key"] for x in bef["eintraege"][2]["aktionen"]]  # ab 1.32.0 am Befund
     assert [e["id"] for e in bef["verworfen"]] == ["heizung.d"]
     a = bef["eintraege"][1]
     assert [x["key"] for x in a["aktionen"]] == ["erledigt", "hat_sich_erledigt", "vorschlag:r1:0", "anders"]
     assert a["titel"] == "Warnung: Ventil offen" and a["unter"] == "Heizung · ≈ 10 €/Jahr" and "Tipp: Zudrehen." in a["hinweis"]
     # Vorschlag 0 hängt am offenen Befund, 3 am beantworteten (entfällt), 4 ist übernommen
-    assert [e["id"] for e in vor["eintraege"]] == ["r1:1", "r1:2"]
+    assert [e["id"] for e in vor["eintraege"]] == ["r1:1"]
     assert [x["key"] for x in vor["eintraege"][0]["aktionen"]] == ["uebernehmen", "nicht"]
     assert assi.vorschlag_ziele(_befunde(), _auftraege()) == {
         "r1:0": {"gruppe": "befunde", "id": "heizung.a"}, "r1:1": {"gruppe": "vorschlaege", "id": "r1:1"},
-        "r1:2": {"gruppe": "vorschlaege", "id": "r1:2"}, "r1:3": None}
+        "r1:2": {"gruppe": "befunde", "id": "heizung.c"}, "r1:3": None}
 
 
 def test_abgelehnt_faellt_weg_und_antworten():
     auf = _auftraege()
     auf[0]["vorschlaege"][1]["abgelehnt"] = "2027-01-01T02:00:00"
-    assert [e["id"] for e in assi.gruppen(_befunde(), BEREICHE, auf, HEUTE)[1]["eintraege"]] == ["r1:2"]
+    assert [e["id"] for e in assi.gruppen(_befunde(), BEREICHE, auf, HEUTE)[1]["eintraege"]] == []
     assert assi.befund_antwort("erledigt", None)["antwort"] == "erledigt"
     assert assi.befund_antwort("anders", {"zustand": "spaeter", "wieder_am": "2027-01-10", "notiz": "x"}) == {
         "antwort": "spaeter", "spaeter": "2027-01-10", "notiz": "x"}

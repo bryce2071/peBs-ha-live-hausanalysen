@@ -26,7 +26,10 @@ GRUPPE_VORSCHLAEGE = "vorschlaege"
 GRUPPE_ANTWORTEN = "antworten"  # ab 1.28.0: eigene Antworten, deren Bedeutung noch unklar ist
 FORM_ZUSTAND = ("zu_pruefen", "zu_klaeren", "wartet", "spaeter", "falsch", "abgelehnt", "ignoriert")
 EIGEN = "eigen:"
-ZAEHLT = ("warnung", "alarm")
+# Stufen, die im Assistenten stehen. Ab 1.32.0 auch „Verbesserung“ (hinweis) – Entscheidung des Nutzers vom 1.1.2027;
+# „Info“ bleibt in der Karte (reine Mitteilungen, nichts zu entscheiden).
+ZAEHLT = ("hinweis", "warnung", "alarm")
+RANG = {"alarm": 0, "warnung": 1, "hinweis": 2}
 STUFE_NAME = {"info": "Info", "hinweis": "Verbesserung", "warnung": "Warnung", "alarm": "Störung"}  # wie STUFE_TEXT der Karte
 
 AKTION_ERLEDIGT = {"key": "erledigt", "name": "Erledigt", "icon": "mdi:check", "haupt": True}
@@ -183,7 +186,7 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
     zu_b: list[dict[str, Any]] = []
     im_berater: dict[str, bool] = {}
     gesehen: set[str] = set()
-    for b in sorted(befunde or [], key=lambda x: 0 if eigentliche_stufe(x) == "alarm" else 1):
+    for b in sorted(befunde or [], key=lambda x: RANG.get(eigentliche_stufe(x), 3)):
         bid = str(b.get("id") or "")
         if not bid or bid in gesehen or eigentliche_stufe(b) not in ZAEHLT:
             continue
@@ -197,15 +200,16 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
     vor = [vorschlag_eintrag(a, nr, v, heute) for a, nr, v in vorschl
            if not (v.get("art") in ("befund", "ausblenden") and str(v.get("befund")) in im_berater)]
     return [
-        {"key": GRUPPE_BEFUNDE, "titel": "Hausanalyse: zu prüfen", "icon": "mdi:home-search-outline",
-         "text": "Störungen und Warnungen aus peBs Hausanalyse Live – dieselben, die links bei „Haus“ als Zahl stehen.\n"
+        {"key": GRUPPE_BEFUNDE, "titel": "Hausanalyse: Störungen, Warnungen, Verbesserungen", "icon": "mdi:home-search-outline",
+         "text": "Störungen, Warnungen und Verbesserungen aus peBs Hausanalyse Live – vor jedem Titel steht, was es ist. "
+                 "Links bei „Haus“ zählen nur Störungen und Warnungen; „Info“ bleibt in der Karte.\n"
                  "„Erledigt“ und „Nichts zu tun“ schließen ab; „Anders beantworten …“ bietet zu prüfen, zu klären, "
                  "wartet auf Antwort, später, stimmt nicht (die Meldung war falsch – die Hausanalyse merkt es sich), nein – mache "
                  "ich nicht und ignoriert, dazu Grund oder Notiz – oder eine eigene Antwort als freien Text.\n"
                  "Hat Claude zu einem Befund etwas vorgeschlagen, steht es hier als zusätzliche Antwort.\n"
                  "„Erledigt“ gilt eine Weile – besteht das Problem danach noch, steht der Befund wieder da.\n"
                  "Messwerte und Einzelheiten zeigt weiter die Karte.",
-         "leer": "Nichts zu prüfen.", "eintraege": offen_b, "verworfen": zu_b if mit_verworfen else []},
+         "leer": "Nichts offen.", "eintraege": offen_b, "verworfen": zu_b if mit_verworfen else []},
         {"key": GRUPPE_VORSCHLAEGE, "titel": "Hausanalyse: Vorschläge von Claude", "icon": "mdi:lightbulb-on-outline",
          "text": "Vorschläge aus Claudes Antworten auf deine Rückfragen: Gerätedaten, Einstellungen, Befunde.\n"
                  "„Übernehmen“ trägt den Vorschlag ein; „Nicht übernehmen“ lässt alles, wie es ist.",
