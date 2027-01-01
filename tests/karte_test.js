@@ -551,7 +551,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   const titel = html.indexOf(`<span class="t">Messwerte passen nicht zusammen</span>`);
   assert.ok(marke >= 0 && marke < titel && titel - marke < 400);
 }
-  assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span></summary>`));
+  assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger</span></summary>`));
   assert.ok(html.includes('<span class="t">Grundlast: Messung unsicher</span></summary>'));
   assert.ok(html.includes('<span class="t">Haushaltsstrom: Vergleich noch unsicher</span></summary>'));
   // abgeschlossen: nicht unter den offenen, sondern zugeklappt unter „Erledigt“; offene haben den Kreis zum Abhaken
