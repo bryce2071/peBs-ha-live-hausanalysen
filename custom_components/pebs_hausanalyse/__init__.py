@@ -74,6 +74,8 @@ SCHEMA_ANTWORT = vol.Schema(
         vol.Required("antwort"): vol.In(ANTWORTEN),
         vol.Optional("notiz"): cv.string,
         vol.Optional("spaeter"): cv.string,
+        vol.Optional("eigen"): cv.string,  # ab 1.28.0: eigene Antwort (antwort = eigen)
+        vol.Optional("bedeutung"): cv.string,  # … und was sie bedeutet (ohne befund-Antwort: nur die Bedeutung setzen)
     }
 )
 SCHEMA_GERAET = vol.Schema(
@@ -148,8 +150,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return {"status": a.status, "ergebnis": a.ergebnis}
 
     async def _beantworten(call: ServiceCall) -> ServiceResponse:
+        if call.data["antwort"] == "eigen" and call.data.get("bedeutung"):
+            return await _analyse(hass).async_antwort_bedeutung(call.data.get("eigen") or "", call.data["bedeutung"])
         return await _analyse(hass).async_beantworten(call.data["befund_id"], call.data["antwort"], call.data.get("notiz"),
-                                                      call.data.get("spaeter"))
+                                                      call.data.get("spaeter"), eigen=call.data.get("eigen"))
 
     async def _geraet(call: ServiceCall) -> ServiceResponse:
         daten = {k: v for k, v in call.data.items() if k not in ("geraet", "loeschen")}

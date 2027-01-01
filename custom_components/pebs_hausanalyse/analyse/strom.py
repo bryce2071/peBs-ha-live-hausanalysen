@@ -290,6 +290,7 @@ def analysieren(D: Daten) -> Bereich:
                 kosten_kurz=kurz(jahr * p_bezug, "Jahr"),
                 quelle=V.STROMSPIEGEL_QUELLE,
                 symbol="mdi:scale-balance",
+                wertung="gut" if lage.startswith("unter") else "schlecht" if lage.startswith("etwas über") else "",
             )
 
     # --- Grundlast: geprüfter Wert aus peBs Grundlast – sonst eigene Rechnung nachts 1–5 Uhr ohne WP und Wallbox

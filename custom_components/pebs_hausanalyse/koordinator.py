@@ -201,7 +201,8 @@ class Hausanalyse:
         ids = datenquellen.zustands_ids(opt, c.get("geschwister", {}), c.get("fuehler"), c.get("lampen"))
         meta = {"spruenge": c.get("spruenge", {}), "ausgeblendet": dict(self.zustand.get("ausgeblendet") or {}),
                 "antworten": dict(self.zustand.get("antworten") or {}), "geraete_daten": dict(self.zustand.get("geraete") or {}),
-                "fuehler": list(c.get("fuehler") or []), "geraete_aus": self.ausgeblendete_geraete()}
+                "fuehler": list(c.get("fuehler") or []), "geraete_aus": self.ausgeblendete_geraete(),
+                "wissen": list(self.zustand.get("wissen") or [])}
         return Daten(
             jetzt=dt_util.now(),
             cfg=dict(opt),
@@ -285,6 +286,14 @@ class Hausanalyse:
                                          for b in bereich.get("befunde") or []]
         if befund_verlauf.fortschreiben(self.befund_verlauf, befunde, dt_util.now()) or voll:
             self.verlauf_speicher.async_delay_save(lambda: self.befund_verlauf, 30)
+        # ab 1.28.0: jeder angezeigte Befund bekommt sein Datum (erstmals festgestellt, Stand des Textes) für die Karte
+        zeiten = befund_verlauf.zeiten(self.befund_verlauf)
+        listen = [self._alle_befunde, self.ergebnis.get("befunde") or []] + [b.get("befunde") or [] for b in (self.ergebnis.get("bereiche") or {}).values()]
+        for liste in listen:
+            for b in liste:
+                z = zeiten.get(str(b.get("id")))
+                if z:
+                    b["seit"], b["stand"] = z["seit"], z["stand"]
 
     def verlauf(self, tage: float = 14, bereich: str | None = None, nur_beendet: bool = False) -> dict[str, Any]:
         """Gespeicherte Befunde der letzten Tage (für den Dienst und die Karte)."""
@@ -536,7 +545,7 @@ class Hausanalyse:
         """Befunde „zu prüfen“ und Claudes offene Vorschläge als Gruppen für „Zu entscheiden“."""
         return {"ok": True, "name": NAME,
                 "gruppen": assi.gruppen(self.alle_befunde, self.ergebnis.get("bereiche"), self.rueckfragen.liste,
-                                        dt_util.now().date().isoformat(), mit_verworfen)}
+                                        dt_util.now().date().isoformat(), mit_verworfen, self.eigene_antworten())}
 
     async def async_assistent_entscheiden(self, gruppe: str, eid: str, aktion: str,
                                           werte: dict[str, Any] | None) -> dict[str, Any]:
@@ -550,6 +559,8 @@ class Hausanalyse:
             except HomeAssistantError as err:
                 return {"ok": False, "fehler": str(err)}
             return {"ok": True, "text": r.get("hinweis") or ("Übernommen." if was == "uebernehmen" else "Nicht übernommen.")}
+        if gruppe == assi.GRUPPE_ANTWORTEN:  # ab 1.28.0: Was bedeutet eine eigene Antwort?
+            return await self.async_antwort_bedeutung(assi.antwort_text(eid, self.eigene_antworten()), aktion)
         if gruppe != assi.GRUPPE_BEFUNDE:
             return {"ok": False, "fehler": f"Unbekannter Bereich „{gruppe}“."}
         if self._befund(eid) is None:
@@ -558,14 +569,39 @@ class Hausanalyse:
             a = assi.befund_antwort(aktion, werte)
         except ValueError as err:
             return {"ok": False, "fehler": str(err)}
-        r = await self.async_beantworten(eid, a["antwort"], a["notiz"], a["spaeter"])
+        r = await self.async_beantworten(eid, a["antwort"], a["notiz"], a["spaeter"], eigen=a.get("eigen"))
         if not r.get("ok", True):
             return {"ok": False, "fehler": r.get("fehler") or "Nicht gespeichert."}
         return {"ok": True, "text": r.get("text") or "Gespeichert."}
 
+    def eigene_antworten(self) -> list[dict[str, Any]]:
+        """Eigene Antworten des Nutzers (ab 1.28.0) für Karte und Assistent: [{text, bedeutung, name}]."""
+        return hinweise.eigene_liste(self.zustand.get("eigene_antworten"))
+
+    async def async_antwort_bedeutung(self, text: str, bedeutung: str) -> dict[str, Any]:
+        """Was eine eigene Antwort bedeutet (aus „Zu entscheiden“ im peBs Assistenten oder der Karte): gilt ab sofort für
+        alle Befunde, die so beantwortet sind, und für jede spätere Wahl dieser Antwort."""
+        if bedeutung not in hinweise.BEDEUTUNGEN:
+            return {"ok": False, "fehler": f"Unbekannte Bedeutung „{bedeutung}“."}
+        eigene = dict(self.zustand.get("eigene_antworten") or {})
+        e = eigene.get(hinweise.eigen_schluessel(text))
+        if not isinstance(e, dict):
+            return {"ok": False, "fehler": "Diese Antwort gibt es nicht mehr."}
+        eigene[hinweise.eigen_schluessel(text)] = {**e, "bedeutung": bedeutung, "gedeutet": False}
+        self.zustand["eigene_antworten"] = eigene
+        self._speichern()
+        betroffen = [bid for bid, a in (self.zustand.get("antworten") or {}).items()
+                     if isinstance(a, dict) and hinweise.eigen_schluessel(a.get("eigen")) == hinweise.eigen_schluessel(text)]
+        for bid in betroffen:
+            await self.async_beantworten(bid, "eigen", eigen=e["text"])
+        if not betroffen:
+            async_dispatcher_send(self.hass, SIGNAL_NEU)
+        return {"ok": True, "text": f"„{e['text']}“ bedeutet jetzt „{hinweise.STATUS_TEXT.get(bedeutung, bedeutung)}“"
+                                    + (f" – {len(betroffen)} Befund{'e' if len(betroffen) != 1 else ''} angepasst." if betroffen else ".")}
+
     async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None,
                                 spaeter: str | None = None, *, von: str = "", auftrag: str = "",
-                                frueher: dict[str, Any] | None = None) -> dict[str, Any]:
+                                frueher: dict[str, Any] | None = None, eigen: str | None = None) -> dict[str, Any]:
         """Antwort auf einen Befund – ab 1.24.0 mit den Zuständen von „Zu tun“ im peBs Assistenten (``hinweise``):
         antwort = Zustand (offen, zu_pruefen, zu_klaeren, wartet, spaeter mit Tag, erledigt, hat_sich_erledigt,
         abgelehnt, ignoriert; frühere Werte gelten weiter: gewollt = nichts zu tun, geaendert = erledigt) oder
@@ -583,6 +619,18 @@ class Hausanalyse:
         titel = befund.get("titel") or alt.get("titel") or ""
         notiz_neu = None if notiz is None else str(notiz).strip()[:1000]
         neu: dict[str, Any] | None
+        # ab 1.28.0: eigene Antwort (freier Text) – gilt als der Zustand, den sie bedeutet; unklar = „zu klären“
+        eigen_text, unklar = "", False
+        if antwort == "eigen":
+            eigen_text = hinweise.eigen_sauber(eigen)
+            if not eigen_text:
+                return {"befund_id": befund_id, "ok": False, "fehler": "Bitte die eigene Antwort eintippen."}
+            eigene = dict(self.zustand.get("eigene_antworten") or {})
+            e = hinweise.eigen_merken(eigene, eigen_text, jetzt.isoformat())
+            self.zustand["eigene_antworten"] = eigene
+            eigen_text = e["text"]
+            unklar = not e.get("bedeutung")
+            antwort = e.get("bedeutung") or "zu_klaeren"
         if antwort == "notiz":
             neu = {**alt} if alt else {"status": "offen", "zeit": jetzt.isoformat(), "von": "hand", "tag": heute,
                                        "titel": titel, "text": befund.get("text") or ""}
@@ -605,6 +653,18 @@ class Hausanalyse:
                     neu["notiz"] = n
                 if von:
                     neu["auftrag"] = str(auftrag)[:40]
+                if eigen_text:
+                    neu["eigen"] = eigen_text
+        # ab 1.28.0: „stimmt nicht“ merkt sich die Integration als Wissen – zurückgenommen, wenn der Stand wieder wechselt
+        war_falsch, ist_falsch = alt.get("status") == "falsch", (neu or {}).get("status") == "falsch"
+        if war_falsch != ist_falsch or (ist_falsch and antwort == "notiz"):
+            wissen = list(self.zustand.get("wissen") or [])
+            if war_falsch:
+                hinweise.wissen_zurueck(wissen, befund_id)
+            if ist_falsch:
+                hinweise.wissen_merken(wissen, befund_id, {"titel": titel, "text": befund.get("text") or alt.get("text") or ""},
+                                       (neu or {}).get("notiz") or "", (neu or {}).get("eigen") or "", jetzt.isoformat())
+            self.zustand["wissen"] = wissen
         if neu is None:
             antworten.pop(befund_id, None)
         else:
@@ -621,9 +681,17 @@ class Hausanalyse:
             text = hinweise.text(st)
             if st["status"] == "erledigt":
                 text += f" Besteht der Befund in {motor.GEAENDERT_STUNDEN} Stunden noch, steht er wieder offen."
+            if st["status"] == "falsch":
+                text = ("Gemerkt: Die Meldung stimmt nicht. Kommt sie wieder, steht das dabei"
+                        + (" – schreib am besten noch ins Notizfeld, was wirklich war." if not (neu or {}).get("notiz") else "."))
+            if eigen_text:
+                text = (f"„{eigen_text}“ kenne ich noch nicht – der Befund steht auf „zu klären“. Was die Antwort bedeutet, "
+                        "fragt dich der Persönliche Assistent unter „Zu entscheiden“." if unklar
+                        else f"„{eigen_text}“ verstanden als „{hinweise.STATUS_TEXT.get(antwort, antwort)}“. " + text)
         return {"befund_id": befund_id, "ok": True, "antwort": antworten.get(befund_id), "status": st["status"],
                 "spaeter": st.get("spaeter", ""), "text": text,
-                "vorher": {"status": vor["status"], "spaeter": vor.get("spaeter", "")}}
+                "vorher": {"status": vor["status"], "spaeter": vor.get("spaeter", "")},
+                "eigene_antworten": self.eigene_antworten()}
 
     def _verbund_melden(self, m: dict[str, Any] | None) -> None:
         """peBs-Verbund (ab 1.19.0): Antwort auf einen Befund an die Zentrale im peBs Assistenten – sie schließt

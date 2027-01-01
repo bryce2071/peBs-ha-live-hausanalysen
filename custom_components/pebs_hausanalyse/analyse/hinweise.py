@@ -21,29 +21,118 @@ Ohne Home Assistant (testbar mit ``python -m pytest tests``):
 from __future__ import annotations
 
 import math
+import re
 from datetime import date, timedelta
 from typing import Any
 
-STATUS = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert")
-ABSCHLUSS = ("erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert")
-OHNE_TUN = ("hat_sich_erledigt", "abgelehnt", "ignoriert")
+STATUS = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert", "falsch")
+ABSCHLUSS = ("erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert", "falsch")
+OHNE_TUN = ("hat_sich_erledigt", "abgelehnt", "ignoriert", "falsch")
 STATUS_TEXT = {
     "offen": "offen", "zu_pruefen": "zu prüfen", "zu_klaeren": "zu klären", "wartet": "wartet auf Antwort",
     "spaeter": "später", "erledigt": "erledigt", "hat_sich_erledigt": "nichts zu tun",
-    "abgelehnt": "nein – mache ich nicht", "ignoriert": "ignoriert",
+    "abgelehnt": "nein – mache ich nicht", "ignoriert": "ignoriert", "falsch": "stimmt nicht",
 }
 # andere Schreibweisen (Dienst von Hand, ältere Karten, Vorschläge von Claude)
 ALIAS = {"nichts_zu_tun": "hat_sich_erledigt", "nein": "abgelehnt", "ignorieren": "ignoriert",
          "wieder_offen": "offen", "zuruecksetzen": "offen", "pruefen": "zu_pruefen", "klaeren": "zu_klaeren",
-         "gewollt": "hat_sich_erledigt", "geaendert": "erledigt"}
+         "gewollt": "hat_sich_erledigt", "geaendert": "erledigt", "stimmt_nicht": "falsch"}
 SPAETER_MAX_TAGE = 730
 # „Später“ ohne Tag (Dienst von Hand) – wie früher „7 Tage ausblenden“
 SPAETER_STANDARD_TAGE = 7
 # Stand im peBs-Verbund (offen | erledigt | ignoriert | spaeter)
 VERBUND = {"erledigt": "erledigt", "hat_sich_erledigt": "erledigt", "abgelehnt": "ignoriert", "ignoriert": "ignoriert",
-           "spaeter": "spaeter"}
+           "falsch": "ignoriert", "spaeter": "spaeter"}
 # Antworten bis 1.23 (Feld „art“)
 ALT = {"gewollt": "hat_sich_erledigt", "geaendert": "erledigt", "notiz": "offen"}
+
+
+# ---------------------------------------------------------------- ab 1.28.0: „stimmt nicht“, eigene Antworten, Wissen
+#
+# - „stimmt nicht“ (``falsch``): Der Befund war falsch. Er ist abgeschlossen, solange er besteht; dazu merkt sich die
+#   Integration den Fall (``wissen_merken``) und zeigt es, wenn derselbe Befund wiederkommt (``motor._wissen_anwenden``).
+# - Eigene Antworten: freier Text des Nutzers statt eines Zustands. ``deuten`` liest daraus einen Zustand; gelingt das
+#   nicht, steht der Befund auf „zu klären“, und im peBs Assistenten fragt „Zu entscheiden“ nach der Bedeutung.
+EIGEN_MAX = 60
+EIGEN_HOECHSTENS = 40
+WISSEN_HOECHSTENS = 300
+BEDEUTUNGEN = ("falsch", "erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert", "zu_pruefen", "zu_klaeren", "wartet", "spaeter")
+# Reihenfolge zählt: „war gar nicht so“ vor „nicht“, „mache ich nicht“ vor „mache“
+DEUTUNG: tuple[tuple[str, str], ...] = (
+    ("falsch", r"stimmt\s+(so\s+)?nicht|falsch|fehlalarm|fehlmeldung|irrtum|unsinn|quatsch|war\s+(gar\s+|ja\s+)?nicht\s+(so|offen|an)"
+               r"|war\s+(doch\s+|ja\s+)?(zu|geschlossen|aus)\b|gar\s+nicht\s+(so|wahr)|messfehler|sensor\s+(spinnt|defekt|kaputt)"),
+    ("abgelehnt", r"(mache|mach|will|möchte)\s+ich\s+nicht|kommt\s+nicht\s+in\s*frage|\bnein\b"),
+    ("ignoriert", r"ignor|egal|interessiert\s+(mich\s+)?nicht|nicht\s+wichtig|unwichtig"),
+    ("spaeter", r"später|spaeter|morgen|nächste\s+woche|irgendwann|keine\s+zeit"),
+    ("wartet", r"\bwarte|angefragt|bestellt|unterwegs|termin\s+(ist\s+)?(gemacht|vereinbart)"),
+    ("zu_klaeren", r"klär|klaer|nachfragen|\bfrage\b|weiß\s+(ich\s+)?nicht|unklar"),
+    ("zu_pruefen", r"prüf|pruef|schau|nachsehen|kontrollier|beobacht"),
+    ("erledigt", r"erledigt|gemacht|behoben|repariert|getauscht|gewechselt|umgestellt|geändert|geaendert|\bfertig\b|geschlossen\b"),
+    ("hat_sich_erledigt", r"gewollt|absicht|passt(\s+so)?|in\s+ordnung|\bok\b|okay|nichts\s+zu\s+tun|so\s+richtig|bleibt\s+so|normal"),
+)
+
+
+def eigen_sauber(text: Any) -> str:
+    return " ".join(str(text or "").split())[:EIGEN_MAX]
+
+
+def eigen_schluessel(text: Any) -> str:
+    return eigen_sauber(text).casefold()
+
+
+def deuten(text: Any) -> str:
+    """Eigene Antwort → Zustand (einer aus ``BEDEUTUNGEN``) oder „“, wenn der Text nichts davon erkennen lässt."""
+    t = eigen_sauber(text).casefold()
+    if not t:
+        return ""
+    for bedeutung, muster in DEUTUNG:
+        if re.search(muster, t):
+            return bedeutung
+    return ""
+
+
+def eigene_liste(eigene: Any) -> list[dict[str, Any]]:
+    """Die eigenen Antworten für Karte und Assistent: [{text, bedeutung, name}] – die neuesten zuerst."""
+    if not isinstance(eigene, dict):
+        return []
+    werte = sorted((e for e in eigene.values() if isinstance(e, dict) and e.get("text")), key=lambda e: str(e.get("zeit") or ""), reverse=True)
+    return [{"text": e["text"], "bedeutung": e.get("bedeutung") or "",
+             "name": STATUS_TEXT.get(e.get("bedeutung") or "", "noch unklar")} for e in werte]
+
+
+def eigen_merken(eigene: dict[str, Any], text: str, zeit: str) -> dict[str, Any]:
+    """Eigene Antwort holen oder neu anlegen (mit gedeuteter Bedeutung). Ändert ``eigene``."""
+    k = eigen_schluessel(text)
+    e = eigene.get(k)
+    if not isinstance(e, dict):
+        e = eigene[k] = {"text": eigen_sauber(text), "bedeutung": deuten(text), "zeit": zeit, "gedeutet": True}
+        for alt in sorted(eigene, key=lambda x: str(eigene[x].get("zeit") or ""))[:max(0, len(eigene) - EIGEN_HOECHSTENS)]:
+            eigene.pop(alt, None)
+    return e
+
+
+def wissen_merken(wissen: list[dict[str, Any]], befund_id: str, befund: dict[str, Any], notiz: str, eigen: str, zeit: str) -> None:
+    """„Stimmt nicht“ festhalten: welcher Befund, mit welchem Text, und was der Nutzer dazu geschrieben hat."""
+    wissen.append({"befund": befund_id, "zeit": zeit, "titel": str(befund.get("titel") or "")[:200],
+                   "text": str(befund.get("text") or "")[:400], "notiz": str(notiz or "")[:1000], "eigen": eigen_sauber(eigen)})
+    del wissen[:-WISSEN_HOECHSTENS]
+
+
+def wissen_zurueck(wissen: list[dict[str, Any]], befund_id: str) -> None:
+    """Die letzte Notiz zu diesem Befund zurücknehmen („Rückgängig“, anderer Stand gewählt)."""
+    for i in range(len(wissen) - 1, -1, -1):
+        if wissen[i].get("befund") == befund_id:
+            del wissen[i]
+            return
+
+
+def wissen_zu(wissen: Any, befund_id: str) -> dict[str, Any] | None:
+    """Was zu diesem Befund schon als falsch gemeldet wurde: {anzahl, zuletzt, notiz} – None, wenn nichts."""
+    treffer = [w for w in (wissen or []) if isinstance(w, dict) and w.get("befund") == befund_id]
+    if not treffer:
+        return None
+    letzter = treffer[-1]
+    return {"anzahl": len(treffer), "zuletzt": letzter.get("zeit") or "", "notiz": letzter.get("notiz") or letzter.get("eigen") or ""}
 
 
 def _d(iso: Any) -> date | None:
@@ -138,7 +227,7 @@ def stand(antwort: dict[str, Any] | None, heute: str) -> dict[str, Any]:
             aus.update(status="spaeter", offen=False, spaeter=tag)
         else:
             aus["wieder"] = tag
-    for f in ("zeit", "von", "notiz"):
+    for f in ("zeit", "von", "notiz", "eigen"):
         if a.get(f):
             aus[f] = a[f]
     return aus

@@ -8,6 +8,7 @@ So lässt sich alles mit Testdaten prüfen.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from bisect import bisect_left
 import math
 from collections.abc import Iterable, Sequence
@@ -174,6 +175,31 @@ class Zustand:
 Punkt = tuple[dt.datetime, str, dict[str, Any] | None]
 
 
+# Gute oder schlechte Nachricht (ab 1.28.0): Die Karte zeigt am Symbol einen grünen bzw. roten Punkt. Verbesserungen,
+# Warnungen und Störungen sind immer „schlecht“, ein „ok“ aus der Messung „gut“. Infos sind „neutral“ – außer den hier
+# genannten (Kennung ohne Bereich) oder wenn das Modul ``wertung=`` mitgibt (Vergleiche, deren Ausgang erst beim Rechnen
+# feststeht: Arbeitszahl, Heizkosten, Haushaltsstrom).
+WERTUNG_STUFE = {"ok": "gut", "hinweis": "schlecht", "warnung": "schlecht", "alarm": "schlecht"}
+WERTUNG_INFO_GUT = re.compile(r"^(gestern_niedrig|sonne_heute)$")
+WERTUNG_INFO_SCHLECHT = re.compile(
+    r"^(waerme_zu_hoch|messung_plausibel|leistung_negativ|zaehlerspruenge|heute_hoch|grundlast_hoch|gestern_viel|nachts|sonne"
+    r"|spruenge|gesundheit|fehler|.+_haeufig)$")
+
+
+def wertung_von(befund_id: str, stufe: str, vorgabe: str = "") -> str:
+    """„gut“, „schlecht“ oder „neutral“ für einen Befund – ``vorgabe`` des Moduls geht vor."""
+    if vorgabe in ("gut", "schlecht", "neutral"):
+        return vorgabe
+    if stufe in WERTUNG_STUFE:
+        return WERTUNG_STUFE[stufe]
+    kurz_id = str(befund_id).split(".", 1)[-1]
+    if WERTUNG_INFO_GUT.match(kurz_id):
+        return "gut"
+    if WERTUNG_INFO_SCHLECHT.match(kurz_id):
+        return "schlecht"
+    return "neutral"
+
+
 @dataclass
 class Befund:
     """Ein Befund: Was ist los (text), was kostet es (kosten), warum, was tun (tipp).
@@ -195,6 +221,8 @@ class Befund:
     kosten: str = ""
     kosten_kurz: str = ""
     antwort: dict[str, Any] | None = None
+    wissen: dict[str, Any] | None = None  # schon als falsch gemeldet: {anzahl, zuletzt, notiz} – vom Motor (ab 1.28.0)
+    wertung: str = ""  # „gut“ | „schlecht“ | „neutral“ – leer: nach Kennung bzw. Stufe (``wertung_von``), ab 1.28.0
 
     def als_dict(self) -> dict[str, Any]:
         return {
@@ -211,6 +239,8 @@ class Befund:
             "werte": self.werte,
             "symbol": self.symbol,
             "antwort": self.antwort,
+            "wissen": self.wissen,
+            "wertung": wertung_von(self.id, (self.antwort or {}).get("stufe_vorher") or self.stufe, self.wertung),
         }
 
 

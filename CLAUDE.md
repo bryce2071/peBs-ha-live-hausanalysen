@@ -42,6 +42,9 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Rückfragen an Claude | `auftraege.py`, `rueckfragen.py`, Karte | `Rueckfragen`, `antwort_pruefen`, `daten_lesen`, `_rfBereichHtml` |
 | Befunde abhaken (Zustände wie „Zu tun“) | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, Karte | `_antworten_anwenden`, `async_beantworten`, `_befundHtml`, `_hAktion` |
 | Meldung an den peBs-Verbund | `verbund.py` | `meldung` |
+| Gute/schlechte Nachricht (Punkt am Symbol), Datum je Befund | `analyse/basis.py`, `analyse/verlauf.py`, `koordinator.py`, Karte | `wertung_von`, `zeiten`, `_verlauf_fortschreiben`, `symbolHtml`, `datumKurz`, `seitText` |
+| „Stimmt nicht“, Wissen, eigene Antworten | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, `assistent.py`, Karte | `deuten`, `wissen_merken`, `_wissen_anwenden`, `async_antwort_bedeutung`, `antwort_eintraege`, `_hEigenHtml`, `wissenHtml` |
+| Fenster: echtes „seit“, flatternder Kontakt | `analyse/fenster.py` | `seit_laut_verlauf`, `FLATTERN_WECHSEL` |
 | Typenschild-Fotos | `image.py`, `__init__.py` | `Typenschild`, `TypenschildAnsicht` |
 | Sensoren, Knöpfe, Mess-Solltemperatur | `sensor.py`, `button.py`, `number.py` | `BereichSensor`, `KennzahlSensor`, `Messtemperatur` |
 | Einrichtung, Vorschläge für Entitäten | `config_flow.py`, `erkennung.py` | `vorschlaege` |
@@ -459,3 +462,65 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   „Stand“ und Notiz weg. `tests/karte_test.js` läuft ohne Assistent (alte Bedienung). In der Karte erklärt unter
   „Wichtig zu wissen“ und „So funktioniert's“.
 - 1.27.1: Im Assistenten steht der Name des Bereichs („Wärmepumpe“) statt des Schlüssels – das Feld heißt im Ergebnis `name`.
+
+## Gute und schlechte Nachrichten, Datum, Aufbewahrung (ab 1.28.0)
+
+- Wünsche des Nutzers (1.1.2027): positive Meldungen grün, negative rot kennzeichnen; in jeder Zeile vor dem Titel das
+  Datum, wann die Meldung entstand; in der Hilfe steht, wie lange eine Meldung gespeichert bleibt (**für alle
+  peBs-Karten: bei Meldungen immer dazuschreiben, wie lange sie gespeichert bleiben** – hinter dem Fragezeichen).
+- Wertung: `basis.wertung_von(id, stufe, vorgabe)` → gut | schlecht | neutral. hinweis/warnung/alarm = schlecht, ok =
+  gut, info = neutral außer `WERTUNG_INFO_GUT`/`WERTUNG_INFO_SCHLECHT` (Kennung ohne Bereich) oder `wertung=` am
+  `B.neu(…)` (Arbeitszahl, Heizkosten-Vergleich, Haushaltsstrom – Ausgang steht erst beim Rechnen fest). Neue Infos
+  dort einsortieren. Feld `wertung` am Befund und im Verlauf (`INHALT`, nicht in `VERGLEICH`).
+- Karte: `symbolHtml` (Punkt `.w-punkt` unten rechts am Symbol, grün/rot; neutral ohne Punkt; die Symbolfarbe bleibt die
+  Stufe), Betrag `.euro.w-gut`/`.w-schlecht`; ältere Verlaufseinträge ohne Feld: nach der Stufe (`wertungVon`).
+- Datum: `verlauf.zeiten` (seit = erstmals festgestellt, über die täglichen „neu“-Abschlüsse hinweg; stand = jetziger
+  Text) → `koordinator._verlauf_fortschreiben` hängt `seit`/`stand` an jeden Befund (Ergebnis, Bereiche,
+  `_alle_befunde`). Karte: `datumKurz` vor dem Titel (`.seit`), `seitText` aufgeklappt und im geteilten Text.
+- Aufbewahrung (in „So funktioniert's“ erklärt – ändern sich die Werte, dort mitziehen): Verlauf
+  `AUFBEWAHREN_TAGE` 400 / `HOECHSTENS` 2500, „erledigt“ `GEAENDERT_STUNDEN` 12, Rückfragen 400 Tage / 300 / 20 je
+  Bezug, Messwerte 8/36/400 Tage, Wissen 300, eigene Antworten 40.
+- Aufgeklappter Befund: Rahmen (`details.befund[open]`), Abschnitte `.abschnitt` mit `.ab-titel` – „Deine
+  Entscheidung“ (Stand + Notiz gehören zusammen) und „Frage an Claude“ (Wunsch des Nutzers: klar abgegrenzt).
+
+## „Stimmt nicht“, Wissen und eigene Antworten (ab 1.28.0)
+
+- Wunsch des Nutzers (1.1.2027): Er will sagen können, dass eine Meldung falsch war, und eingeben, was wirklich war; die
+  Integration soll daraus für später lernen. Die Auswahl „Stand“ will er von Hand erweitern; neue Antworten soll die
+  Integration möglichst selbst verstehen und sonst im Persönlichen Assistenten nachfragen.
+- Zustand `falsch` („stimmt nicht“, Alias `stimmt_nicht`; Abschluss ohne Tun; Verbund: ignoriert). Gilt, solange der
+  Befund besteht – ist er weg, fällt die Antwort weg (`motor._antworten_anwenden`).
+- Wissen: `zustand["wissen"]` = Liste {befund, zeit, titel, text, notiz, eigen} (höchstens 300).
+  `koordinator.async_beantworten` merkt beim Wechsel auf `falsch` (`hinweise.wissen_merken`), nimmt beim Wechsel weg
+  davon den letzten Eintrag zurück (`wissen_zurueck`), eine neue Notiz ersetzt ihn. `motor._wissen_anwenden`: Befund mit
+  gleicher Kennung bekommt `wissen` {anzahl, zuletzt, notiz}; ab 2 Meldungen wird hinweis → info/neutral
+  (`zurueckgestuft`), Warnung und Störung nie. Karte: `wissenHtml` (blauer Kasten im Befund). Claude: `frueher_falsch`
+  am Befund der Rückfrage und `wissen` (letzte 15) in `offene_auftraege`.
+- Eigene Antworten: `zustand["eigene_antworten"]` {Schlüssel: {text, bedeutung, zeit, gedeutet}} (höchstens 40).
+  Dienst `befund_beantworten` mit `antwort: eigen`, `eigen: <Text>`; `hinweise.deuten` (Muster `DEUTUNG`, Reihenfolge
+  zählt) → Bedeutung aus `BEDEUTUNGEN`, sonst „“ = Befund auf „zu klären“. Die Antwort am Befund trägt `eigen`.
+  Bedeutung setzen: `koordinator.async_antwort_bedeutung` (Dienst `befund_beantworten` mit `antwort: eigen`, `eigen`,
+  `bedeutung`; aus dem Assistenten Gruppe `antworten`, Aktion = Bedeutung) – stellt alle so beantworteten Befunde um.
+- Karte: `statusWahl(st, spaeter, eigene, eigen)` mit Gruppe „eigene Antworten“ (Wert `eigen:<Text>`, `__eigen` öffnet
+  `_hEigenHtml`), Liste vom Status-Sensor (Attribut `eigene_antworten`, nicht im Verlauf) bzw. aus der Dienst-Antwort.
+- Assistent: `FORM_ZUSTAND` mit `falsch`, Auswahl zusätzlich `eigen:<Text>`, Feld `eigene_antwort` (freier Text geht
+  vor), Gruppe `GRUPPE_ANTWORTEN` („Hausanalyse: neue Antworten“, `antwort_eintraege`). Der Assistent zeigt Gruppen und
+  Felder allgemein – dort war nichts zu ändern.
+- Tests: `test_eigene_antworten_deuten`, `test_stimmt_nicht_wird_wissen`, `tests/test_ha.py` (Ablauf), Karte.
+- Offen (vom Nutzer angesprochen, 1.1.2027): Die Auswahl „Stand“ sieht nicht in allen peBs-Karten gleich aus
+  (Assistent: 11 px, grau; hier 0,9 em, Textfarbe) – Vorlage klären und in allen Karten angleichen; „stimmt nicht“ und
+  eigene Antworten gibt es bisher nur hier.
+
+## Fensterkontakte plausibel lesen (ab 1.28.0)
+
+- Anlass (1.1.2027): „Küche ist seit 8 h offen“ – das Fenster war zu. Befund: „seit“ kam aus `last_changed`, das bei
+  jedem Neustart von Home Assistant neu beginnt (alle Kontakte zeigten die Uhrzeit des Neustarts); der Kontakt hatte
+  beim letzten Schalten binnen 3 Sekunden fünfmal gewechselt und blieb auf „offen“ hängen.
+- `fenster.seit_laut_verlauf(D, f)` → (seit, mindestens, wechsel): Beginn des jetzigen Zustands aus dem Verlauf
+  (36 Tage), „nicht verfügbar“ mitten in „offen“ zählt als offen; `mindestens`, wenn der Verlauf nicht weiter reicht.
+- Flattern: ≥ `FLATTERN_WECHSEL` kurze Abschnitte in den `FLATTERN_S` Sekunden vor dem Beginn → statt `offen_<f>` der
+  Befund `unsicher_<f>` („… meldet ‚offen‘ – vermutlich ist es zu“, hinweis, keine Lüftungskosten).
+- Nicht gebaut: Abgleich mit der Raumtemperatur (keine verlässliche Zuordnung Fenster → Raumfühler); die Summen
+  „gestern offen“ zählen einen hängenden Kontakt weiter mit.
+- Regel daraus für neue Befunde: Zeitangaben nie aus `D.seit` (zuletzt geändert) nehmen, wenn es einen Verlauf gibt.
+

@@ -56,12 +56,24 @@ befund_beantworten:
             - hat_sich_erledigt
             - abgelehnt
             - ignoriert
+            - falsch
+            - eigen
             - notiz
     spaeter:
       required: false
       example: "2027-01-15"
       selector:
         date:
+    eigen:
+      required: false
+      example: war gar nicht so
+      selector:
+        text:
+    bedeutung:
+      required: false
+      example: falsch
+      selector:
+        text:
     notiz:
       required: false
       example: Ventile bewusst offen, Regelung über die Heizkurve

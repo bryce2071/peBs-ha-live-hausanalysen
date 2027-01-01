@@ -12,7 +12,7 @@ import datetime as dt
 from typing import Any
 
 VERSION = 1
-INHALT = ("bereich", "stufe", "titel", "text", "kosten", "kosten_kurz", "warum", "tipp", "quelle", "symbol")
+INHALT = ("bereich", "stufe", "titel", "text", "kosten", "kosten_kurz", "warum", "tipp", "quelle", "symbol", "wertung")
 VERGLEICH = ("stufe", "titel", "text", "kosten", "warum", "tipp")
 AUFBEWAHREN_TAGE = 400
 HOECHSTENS = 2500
@@ -116,6 +116,27 @@ def fortschreiben(v: dict[str, Any], befunde: list[dict[str, Any]], jetzt: dt.da
     if geaendert:
         aufraeumen(v, jetzt)
     return geaendert
+
+
+def zeiten(v: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """Je Befund, der gerade besteht: ``seit`` = erstmals festgestellt (über die täglichen neuen Stände hinweg – der
+    Eintrag davor endete mit „neu“ im selben Augenblick) und ``stand`` = seit wann der jetzige Text gilt (ab 1.28.0)."""
+    je: dict[str, list[dict[str, Any]]] = {}
+    for e in v.get("eintraege") or []:
+        je.setdefault(str(e.get("befund")), []).append(e)
+    ergebnis: dict[str, dict[str, str]] = {}
+    for bid, liste in je.items():
+        e = liste[-1]
+        if e.get("bis") or not e.get("seit"):
+            continue
+        seit = e["seit"]
+        for f in reversed(liste[:-1]):
+            if f.get("ende") == "neu" and f.get("bis") == seit and f.get("seit"):
+                seit = f["seit"]
+            else:
+                break
+        ergebnis[bid] = {"seit": seit, "stand": e.get("stand") or e["seit"]}
+    return ergebnis
 
 
 def aufraeumen(v: dict[str, Any], jetzt: dt.datetime) -> None:

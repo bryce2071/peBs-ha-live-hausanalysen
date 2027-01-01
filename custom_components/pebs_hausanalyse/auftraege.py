@@ -629,6 +629,11 @@ class Rueckfragen:
         antwort["einstellungen"] = self._einstellungen(opt)
         antwort["daten"] = rueckfragen.daten_katalog(self.a.daten, opt, self._name, self._einheit)
         verlauf = befund_verlauf.abfragen(self.a.befund_verlauf, jetzt, 30)
+        wissen = list(self.a.zustand.get("wissen") or [])[-15:]
+        if wissen:  # ab 1.28.0: was der Nutzer als falsch gemeldet hat – beim Antworten berücksichtigen
+            antwort["wissen"] = {"hinweis": "Diese Befunde hat der Nutzer als falsch gemeldet („stimmt nicht“), notiz = was wirklich "
+                                            "war. Bei ähnlichen Befunden berücksichtigen und nicht dasselbe noch einmal behaupten.",
+                                 "eintraege": wissen}
         for a in faellig[:maximal]:
             antwort["auftraege"].append(rueckfragen.frage_kontext(a, erg, self.a.alle_befunde, verlauf, self.liste))
             a.update(status="laeuft", gestartet=iso(jetzt), versuche=int(a.get("versuche") or 0) + 1)

@@ -91,6 +91,31 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.equal(zeitText(new Date(2026, 11, 9, 7, 0).toISOString(), new Date(2026, 11, 8, 20, 0)), "morgen 07:00");
 }
 
+// ab 1.28.0: Punkt am Symbol, Datum in der Zeile, „stimmt nicht“, eigene Antworten
+{
+  const { wertungVon, symbolHtml, datumKurz, seitText, wissenHtml } = globalThis.hausanalyseKarte;
+  assert.equal(wertungVon({ wertung: "gut", stufe: "info" }), "gut");
+  assert.equal(wertungVon({ stufe: "hinweis" }), "schlecht"); // ältere Einträge im Verlauf: nach der Stufe
+  assert.equal(wertungVon({ stufe: "ok", antwort: { stufe_vorher: "warnung" } }), "schlecht");
+  assert.equal(wertungVon({ stufe: "info" }), "neutral");
+  assert.ok(symbolHtml({ wertung: "gut", symbol: "mdi:x" }, "blue").includes('class="w-punkt"') && symbolHtml({ wertung: "gut" }, "blue").includes("Gute Nachricht"));
+  assert.ok(!symbolHtml({ wertung: "neutral" }, "blue").includes("w-punkt"));
+  const jahr = new Date().getFullYear();
+  assert.equal(datumKurz(new Date(jahr, 0, 1, 8, 4).toISOString()), "01.01.");
+  assert.equal(datumKurz(new Date(jahr - 1, 11, 28, 8, 4).toISOString()), `28.12.${String(jahr - 1).slice(2)}`);
+  assert.equal(datumKurz(""), "");
+  const seit = new Date(jahr, 0, 1, 8, 4).toISOString();
+  assert.ok(seitText({ seit, stand: seit }).startsWith("Festgestellt seit ") && !seitText({ seit, stand: seit }).includes("dieser Stand"));
+  assert.ok(seitText({ seit, stand: new Date(jahr, 0, 2, 0, 4).toISOString() }).includes("dieser Stand seit"));
+  assert.equal(seitText({}), "");
+  assert.ok(wissenHtml({ wissen: { anzahl: 2, zuletzt: seit, notiz: "war <zu>", zurueckgestuft: true } }).includes("2-mal als falsch gemeldet (zuletzt 01.01.) – damals: „war &lt;zu&gt;“. Sie steht deshalb nur noch als Info da."));
+  assert.equal(wissenHtml({}), "");
+  const wahl = statusWahl("falsch", "", [{ text: "war gar nicht so", bedeutung: "falsch", name: "stimmt nicht" }, { text: "Blubb", bedeutung: "", name: "noch unklar" }], "");
+  assert.ok(wahl.includes('<option value="falsch" selected>stimmt nicht – die Meldung war falsch</option>'));
+  assert.ok(wahl.includes('<option value="eigen:war gar nicht so" >war gar nicht so (= stimmt nicht)</option>') && wahl.includes("Blubb (= noch unklar)") && wahl.includes('value="__eigen"'));
+  assert.ok(statusWahl("falsch", "", [{ text: "Blubb", bedeutung: "", name: "" }], "Blubb").includes('<option value="eigen:Blubb" selected>'));
+}
+
 // Karte zeichnen: Kosten-Zeile, Betrag in der Titelzeile, Antwort-Knöpfe, Antwort, Verlauf
 (async () => {
   const befund = {
@@ -123,7 +148,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   karte._zeichnen();
   html = karte.shadowRoot.innerHTML;
   assert.ok(html.includes('<span class="lbl">Kosten: </span>keine, solange …'));
-  assert.ok(html.includes('<span class="euro">≈ 8 €/Jahr</span>') && html.includes('<span class="h-chip" title="Ventile offen">nichts zu tun am '));
+  assert.ok(html.includes('≈ 8 €/Jahr</span>') && html.includes('<span class="h-chip" title="Ventile offen">nichts zu tun am '));
   assert.ok(html.includes('data-aktion="h-haken" data-id="heizung.komfort_an_climate.h3" data-wert="offen"'));
   assert.ok(html.includes('<select class="st-wahl st-hat_sich_erledigt" data-hinweis="heizung.komfort_an_climate.h3"')
     && html.includes('<option value="hat_sich_erledigt" selected>nichts zu tun</option>'));
@@ -519,7 +544,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(kopfVon("messung").includes('<span class="chips"><span class="chip" style="background:#f9a825">1 Verbesserung</span></span>'));
   assert.ok(!html.includes("Prüfen</span>"));
   // am Befund: Warnungen (und Störungen) beschriftet, Verbesserungen und Infos nur mit ihrer Symbolfarbe
-  assert.ok(html.includes(`<span class="t">Messwerte passen nicht zusammen</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span><span class="euro">≈ 4 ct</span>`));
+  assert.ok(html.includes(`<span class="t">Messwerte passen nicht zusammen</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span><span class="euro w-schlecht">≈ 4 ct</span>`));
   assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span></summary>`));
   assert.ok(html.includes('<span class="t">Grundlast: Messung unsicher</span></summary>'));
   assert.ok(html.includes('<span class="t">Haushaltsstrom: Vergleich noch unsicher</span></summary>'));

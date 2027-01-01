@@ -77,7 +77,7 @@ def _antworten_anwenden(D: Daten, ergebnisse: list[Bereich]) -> list[str]:
     erledigt: list[str] = []
     for bid, roh in antworten.items():
         a = hinweise.neu_lesen(roh)
-        if bid not in vorhanden and (a.get("status") == "erledigt" or (a.get("spaeter") and str(a["spaeter"]) <= heute
+        if bid not in vorhanden and (a.get("status") in ("erledigt", "falsch") or (a.get("spaeter") and str(a["spaeter"]) <= heute
                                                                          and a.get("status") not in hinweise.ABSCHLUSS)):
             erledigt.append(bid)
     for b in ergebnisse:
@@ -100,6 +100,28 @@ def _antworten_anwenden(D: Daten, ergebnisse: list[Bereich]) -> list[str]:
     return erledigt
 
 
+WISSEN_ZURUECKSTUFEN = 2
+
+
+def _wissen_anwenden(D: Daten, ergebnisse: list[Bereich]) -> None:
+    """Wissen aus „stimmt nicht“ (ab 1.28.0): Kommt ein Befund wieder, den der Nutzer schon als falsch gemeldet hat,
+    trägt er das mit (``wissen``: wie oft, zuletzt wann, was er dazu schrieb). Ab ``WISSEN_ZURUECKSTUFEN`` Meldungen wird
+    eine Verbesserung zur neutralen Info – Warnungen und Störungen bleiben, was sie sind (lieber einmal zu viel)."""
+    wissen = D.meta.get("wissen") or []
+    if not wissen:
+        return
+    for b in ergebnisse:
+        for x in b.befunde:
+            w = hinweise.wissen_zu(wissen, x.id)
+            if not w:
+                continue
+            x.wissen = w
+            if w["anzahl"] >= WISSEN_ZURUECKSTUFEN and x.stufe == "hinweis":
+                x.stufe = "info"
+                x.wertung = "neutral"
+                w["zurueckgestuft"] = True
+
+
 def analysieren(D: Daten) -> dict[str, Any]:
     ergebnisse: list[Bereich] = []
     for modul in MODULE:
@@ -118,6 +140,7 @@ def analysieren(D: Daten) -> dict[str, Any]:
         b.neu("fehler", "info", "Anzeige der Messung fehlgeschlagen", f"{type(err).__name__}: {err}", symbol="mdi:bug-outline")
         ergebnisse.append(b)
 
+    _wissen_anwenden(D, ergebnisse)
     erledigt = _antworten_anwenden(D, ergebnisse)
     # für den Verlauf alle Befunde mit ihrer eigentlichen Stufe (eine Antwort beginnt keinen neuen Eintrag) – auch
     # die ausgeblendeten (bis 1.23, „7 Tage ausblenden“)

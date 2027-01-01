@@ -23,7 +23,9 @@ from .analyse import hinweise as hs
 
 GRUPPE_BEFUNDE = "befunde"
 GRUPPE_VORSCHLAEGE = "vorschlaege"
-FORM_ZUSTAND = ("zu_pruefen", "zu_klaeren", "wartet", "spaeter", "abgelehnt", "ignoriert")
+GRUPPE_ANTWORTEN = "antworten"  # ab 1.28.0: eigene Antworten, deren Bedeutung noch unklar ist
+FORM_ZUSTAND = ("zu_pruefen", "zu_klaeren", "wartet", "spaeter", "falsch", "abgelehnt", "ignoriert")
+EIGEN = "eigen:"
 ZAEHLT = ("warnung", "alarm")
 STUFE_NAME = {"warnung": "Bitte prüfen", "alarm": "Störung"}
 
@@ -38,11 +40,15 @@ def _datum(iso: Any) -> str:
     return f"{t[2]}.{t[1]}.{t[0]}" if len(t) == 3 else str(iso or "")
 
 
-def _felder(st: str, spaeter: str, notiz: str) -> list[dict[str, Any]]:
+def _felder(st: str, spaeter: str, notiz: str, eigene: list[dict[str, Any]] | None = None, eigen: str = "") -> list[dict[str, Any]]:
+    optionen = [{"wert": z, "name": hs.STATUS_TEXT.get(z, z)} for z in FORM_ZUSTAND]
+    optionen += [{"wert": EIGEN + e["text"], "name": f"{e['text']} (eigene Antwort: {e['name']})"} for e in eigene or []]
     return [
         {"key": "zustand", "name": "Stand", "typ": "auswahl", "pflicht": True,
-         "wert": st if st in FORM_ZUSTAND else "zu_pruefen",
-         "optionen": [{"wert": z, "name": hs.STATUS_TEXT.get(z, z)} for z in FORM_ZUSTAND]},
+         "wert": EIGEN + eigen if eigen else st if st in FORM_ZUSTAND else "zu_pruefen", "optionen": optionen},
+        {"key": "eigene_antwort", "name": "Oder eigene Antwort (neu)", "typ": "text", "wert": "",
+         "hinweis": "Freier Text, z. B. „war gar nicht so“. Steht hier etwas, gilt es statt der Auswahl; die Hausanalyse "
+                    "versucht es zu verstehen und fragt sonst nach."},
         {"key": "wieder_am", "name": "Später: wieder zeigen am", "typ": "datum", "wert": spaeter,
          "hinweis": f"Nur bei „später“. Leer lassen = in {hs.SPAETER_STANDARD_TAGE} Tagen."},
         {"key": "notiz", "name": "Grund oder Notiz", "typ": "text", "wert": notiz},
@@ -71,7 +77,8 @@ def offene_vorschlaege(auftraege: list[dict[str, Any]] | None) -> list[tuple[dic
 
 
 def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
-                   vorschlaege: list[tuple[dict[str, Any], int, dict[str, Any]]]) -> tuple[dict[str, Any], bool]:
+                   vorschlaege: list[tuple[dict[str, Any], int, dict[str, Any]]],
+                   eigene: list[dict[str, Any]] | None = None) -> tuple[dict[str, Any], bool]:
     """Ein Befund als Eintrag – (eintrag, offen). ``vorschlaege``: Claudes offene Vorschläge zu diesem Befund."""
     a = b.get("antwort") if isinstance(b.get("antwort"), dict) else {}
     st = str(a.get("status") or "offen")
@@ -96,7 +103,7 @@ def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
                     "name": f"Claudes Vorschlag: {str(v.get('text') or '')[:120]}"})
     akt.append(dict(AKTION_ANDERS))
     e["aktionen"] = akt
-    e["felder"] = _felder(st, str(a.get("spaeter") or ""), str(a.get("notiz") or ""))
+    e["felder"] = _felder(st, str(a.get("spaeter") or ""), str(a.get("notiz") or ""), eigene, str(a.get("eigen") or ""))
     return e, offen
 
 
@@ -108,6 +115,10 @@ def befund_antwort(aktion: str, werte: dict[str, Any] | None) -> dict[str, Any]:
     if aktion != "anders":
         raise ValueError(f"Unbekannte Aktion „{aktion}“.")
     zustand = str(werte.get("zustand") or "").strip()
+    frei = hs.eigen_sauber(werte.get("eigene_antwort"))
+    if frei or zustand.startswith(EIGEN):  # ab 1.28.0: eigene Antwort
+        return {"antwort": "eigen", "eigen": frei or zustand[len(EIGEN):], "spaeter": None,
+                "notiz": str(werte.get("notiz") or "").strip() or None}
     if zustand not in FORM_ZUSTAND:
         raise ValueError("Bitte einen Stand wählen.")
     spaeter = str(werte.get("wieder_am") or "").strip()[:10] or None
@@ -129,8 +140,38 @@ def vorschlag_eintrag(auftrag: dict[str, Any], nr: int, v: dict[str, Any], heute
     }
 
 
+def antwort_id(text: str) -> str:
+    return "antwort:" + hs.eigen_schluessel(text)
+
+
+def antwort_text(eid: str, eigene: list[dict[str, Any]] | None) -> str:
+    return next((e["text"] for e in eigene or [] if antwort_id(e["text"]) == eid), "")
+
+
+def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[str, Any]] | None, heute: str) -> list[dict[str, Any]]:
+    """Eigene Antworten, die die Hausanalyse nicht versteht – je eine Frage „Was bedeutet …?“ (ab 1.28.0)."""
+    aus = []
+    for e in eigene or []:
+        if e.get("bedeutung"):
+            continue
+        bei = [str(b.get("titel") or "") for b in befunde or []
+               if hs.eigen_schluessel((b.get("antwort") or {}).get("eigen") if isinstance(b.get("antwort"), dict) else "")
+               == hs.eigen_schluessel(e["text"])]
+        aus.append({
+            "id": antwort_id(e["text"]), "datum": heute, "titel": f"Was bedeutet deine Antwort „{e['text']}“?",
+            "unter": "Neue eigene Antwort in der Hausanalyse",
+            "hinweis": "Diese Antwort ist neu, und die Hausanalyse kann sie keinem Stand zuordnen. Wähle, was sie ab jetzt "
+                       "bedeutet – das gilt dann für jeden Befund, den du so beantwortest."
+                       + (f"\nGewählt bei: {'; '.join(dict.fromkeys(bei))[:300]}" if bei else ""),
+            "aktionen": [{"key": z, "name": hs.STATUS_TEXT.get(z, z).capitalize(), "icon": "mdi:tag-outline",
+                          **({"haupt": True} if z == "falsch" else {})} for z in hs.BEDEUTUNGEN],
+        })
+    return aus
+
+
 def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | None,
-            auftraege: list[dict[str, Any]] | None, heute: str, mit_verworfen: bool = False) -> list[dict[str, Any]]:
+            auftraege: list[dict[str, Any]] | None, heute: str, mit_verworfen: bool = False,
+            eigene: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     bereiche = bereiche or {}
     vorschl = offene_vorschlaege(auftraege)
     je_befund: dict[str, list] = {}
@@ -148,7 +189,7 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
         gesehen.add(bid)
         bereich = bereiche.get(b.get("bereich")) or {}
         name = str(bereich.get("name") or bereich.get("titel") or b.get("bereich") or "")
-        e, offen = befund_eintrag(b, name, heute, je_befund.get(bid) or [])
+        e, offen = befund_eintrag(b, name, heute, je_befund.get(bid) or [], eigene)
         im_berater[bid] = offen
         (offen_b if offen else zu_b).append(e)
     # Vorschläge: zu einem Befund aus der Gruppe oben nicht noch einmal (offen = Antwort am Befund, zu = entfällt)
@@ -158,7 +199,8 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
         {"key": GRUPPE_BEFUNDE, "titel": "Hausanalyse: zu prüfen", "icon": "mdi:home-search-outline",
          "text": "Störungen und Warnungen aus peBs Hausanalyse Live – dieselben, die links bei „Haus“ als Zahl stehen.\n"
                  "„Erledigt“ und „Nichts zu tun“ schließen ab; „Anders beantworten …“ bietet zu prüfen, zu klären, "
-                 "wartet auf Antwort, später, nein – mache ich nicht und ignoriert, dazu Grund oder Notiz.\n"
+                 "wartet auf Antwort, später, stimmt nicht (die Meldung war falsch – die Hausanalyse merkt es sich), nein – mache "
+                 "ich nicht und ignoriert, dazu Grund oder Notiz – oder eine eigene Antwort als freien Text.\n"
                  "Hat Claude zu einem Befund etwas vorgeschlagen, steht es hier als zusätzliche Antwort.\n"
                  "„Erledigt“ gilt eine Weile – besteht das Problem danach noch, steht der Befund wieder da.\n"
                  "Messwerte und Einzelheiten zeigt weiter die Karte.",
@@ -167,6 +209,10 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
          "text": "Vorschläge aus Claudes Antworten auf deine Rückfragen: Gerätedaten, Einstellungen, Befunde.\n"
                  "„Übernehmen“ trägt den Vorschlag ein; „Nicht übernehmen“ lässt alles, wie es ist.",
          "leer": "Keine offenen Vorschläge.", "eintraege": vor, "verworfen": []},
+        {"key": GRUPPE_ANTWORTEN, "titel": "Hausanalyse: neue Antworten", "icon": "mdi:tag-plus-outline",
+         "text": "Eigene Antworten, die du an einem Befund eingetippt hast und die die Hausanalyse nicht von selbst "
+                 "versteht. Sag einmal, was sie bedeuten – danach gelten sie wie der gewählte Stand.",
+         "leer": "Keine unklaren Antworten.", "eintraege": antwort_eintraege(eigene, befunde, heute), "verworfen": []},
     ]
 
 

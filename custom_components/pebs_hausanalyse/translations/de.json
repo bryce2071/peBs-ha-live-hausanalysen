@@ -284,7 +284,9 @@
         "hat_sich_erledigt": "nichts zu tun",
         "abgelehnt": "nein – mache ich nicht",
         "ignoriert": "ignoriert",
-        "notiz": "nur die Notiz"
+        "notiz": "nur die Notiz",
+        "falsch": "stimmt nicht – die Meldung war falsch",
+        "eigen": "eigene Antwort (Feld „Eigene Antwort“)"
       }
     },
     "waermetraeger": {
@@ -394,6 +396,14 @@
         "spaeter": {
           "name": "Später – ab",
           "description": "Bei „später“: Tag, ab dem der Befund wieder oben steht (ab morgen, höchstens 2 Jahre)."
+        },
+        "eigen": {
+          "name": "Eigene Antwort",
+          "description": "Freier Text statt eines Zustands (antwort = eigen), höchstens 60 Zeichen. Die Hausanalyse liest heraus, was gemeint ist."
+        },
+        "bedeutung": {
+          "name": "Bedeutung der eigenen Antwort",
+          "description": "Nur zusammen mit antwort = eigen: legt fest, was die eigene Antwort bedeutet (falsch, erledigt, hat_sich_erledigt, abgelehnt, ignoriert, zu_pruefen, zu_klaeren, wartet, spaeter) – ohne einen Befund zu beantworten."
         }
       }
     },

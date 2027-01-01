@@ -256,7 +256,9 @@
         "hat_sich_erledigt": "Nothing to do",
         "abgelehnt": "No – won't do it",
         "ignoriert": "Ignored",
-        "notiz": "Note only"
+        "notiz": "Note only",
+        "falsch": "not true – the finding was wrong",
+        "eigen": "own answer (field “Own answer”)"
       }
     },
     "waermetraeger": {
@@ -366,6 +368,14 @@
         "spaeter": {
           "name": "Later – from",
           "description": "For “later”: the day the finding comes back (from tomorrow, at most 2 years)."
+        },
+        "eigen": {
+          "name": "Own answer",
+          "description": "Free text instead of a state (antwort = eigen), at most 60 characters."
+        },
+        "bedeutung": {
+          "name": "Meaning of the own answer",
+          "description": "Only with antwort = eigen: sets what the own answer means."
         }
       }
     },

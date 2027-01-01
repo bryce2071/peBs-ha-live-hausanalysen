@@ -382,6 +382,24 @@ async def test_ablauf_mit_messung(monkeypatch):
     gespeichert = a.zustand["antworten"]["heizung.komfort_an_climate.h3"]
     assert gespeichert["status"] == "offen" and gespeichert["notiz"] == "Ventile offen" and "auftrag" not in gespeichert
     await a.async_beantworten("heizung.komfort_an_climate.h3", "zuruecksetzen")
+    # ab 1.28.0: „stimmt nicht“ wird Wissen, eigene Antworten werden gedeutet, unklare fragt der Assistent nach
+    bid = "heizung.komfort_an_climate.h3"
+    r = await a.async_beantworten(bid, "falsch", "war gar nicht an")
+    assert r["status"] == "falsch" and a.zustand["wissen"][-1]["notiz"] == "war gar nicht an"
+    assert a._befund(bid)["wissen"]["anzahl"] == 1 and a._befund(bid).get("seit")
+    await a.async_beantworten(bid, "offen")
+    assert a.zustand["wissen"] == []  # zurückgenommen: wieder vergessen
+    r = await a.async_beantworten(bid, "eigen", eigen="Hey, das war gar nicht so")
+    assert r["status"] == "falsch" and "verstanden als „stimmt nicht“" in r["text"] and len(a.zustand["wissen"]) == 1
+    assert r["eigene_antworten"][0]["bedeutung"] == "falsch" and a.zustand["antworten"][bid]["eigen"] == "Hey, das war gar nicht so"
+    r = await a.async_beantworten(bid, "eigen", eigen="Blubb")
+    assert r["status"] == "zu_klaeren" and "kenne ich noch nicht" in r["text"] and a.zustand["wissen"] == []
+    gruppe = next(g for g in a.assistent_offen()["gruppen"] if g["key"] == "antworten")
+    assert [e["titel"] for e in gruppe["eintraege"]] == ["Was bedeutet deine Antwort „Blubb“?"]
+    r = await a.async_assistent_entscheiden("antworten", gruppe["eintraege"][0]["id"], "hat_sich_erledigt", {})
+    assert r["ok"] and a.zustand["antworten"][bid]["status"] == "hat_sich_erledigt"
+    assert not next(g for g in a.assistent_offen()["gruppen"] if g["key"] == "antworten")["eintraege"]
+    await a.async_beantworten(bid, "zuruecksetzen")
     assert "heizung.komfort_an_climate.h3" not in a.zustand["antworten"]
     assert "antworten" in ha_attrappe.Store.gespeichert[f"pebs_hausanalyse.{eintrag.entry_id}"]
 

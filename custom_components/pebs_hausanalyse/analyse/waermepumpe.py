@@ -685,6 +685,7 @@ def analysieren(D: Daten) -> Bereich:
                    "ist die Einordnung vorläufig." if "wp_strom" in D.meta.get("unsicher", ()) else ""),
                 quelle=V.HEIZSPIEGEL_QUELLE,
                 symbol="mdi:chart-box-outline",
+                wertung="gut" if kat == V.HEIZSPIEGEL_WP[0][0] else "",
             )
 
     if cop_saison is not None:
@@ -711,6 +712,7 @@ def analysieren(D: Daten) -> Bereich:
                if "wp_strom" in D.meta.get("unsicher", ()) else ""),
             quelle=V.JAZ_QUELLE,
             symbol="mdi:chart-line-variant",
+            wertung={"über": "gut", "unter": "schlecht"}.get(lage, ""),
         )
 
     # --- Störung

@@ -232,6 +232,17 @@ die Frage, die Analyse und die Werte, die sie dafür liest.
 
 MIT
 
+## Neu in 1.28
+
+- Grüner oder roter Punkt am Symbol jedes Befunds: gute Nachricht bzw. kostet/stört; ohne Punkt = nur zur Kenntnis.
+- Datum vor dem Titel: seit wann der Befund festgestellt wird.
+- Stand „stimmt nicht“: Die Meldung war falsch – mit Notiz, was wirklich war. Die Integration merkt es sich und zeigt
+  es, wenn dieselbe Meldung wiederkommt.
+- Eigene Antworten als freier Text; unklare fragt der peBs Assistent unter „Zu entscheiden“ nach.
+- Fensterkontakte: „seit“ aus dem Verlauf statt seit dem letzten Neustart; flatternde Kontakte werden als
+  „vermutlich zu“ gemeldet.
+- Aufgeklappte Befunde mit Rahmen und getrennten Abschnitten; in der Hilfe steht, wie lange Meldungen gespeichert bleiben.
+
 ## Haftungsausschluss
 
 Privates Hobbyprojekt – kostenlos und ohne Gewähr. Die Nutzung erfolgt auf eigene Gefahr; prüfe Ergebnisse und

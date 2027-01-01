@@ -253,3 +253,106 @@ def test_geraetedaten_vom_typenschild():
     # ohne Gerätedaten: der Tipp sagt, wo man sie einträgt
     nach_id = {b["id"]: b for b in motor.analysieren(hausdaten.bauen())["bereiche"]["geraete"]["befunde"]}
     assert "Typenschilder" in nach_id["geraete.kuehlschrank_hoch"]["tipp"]
+
+
+# ---------------------------------------------------------------- ab 1.28.0: Wertung, Datum, „stimmt nicht“, Fenster
+
+def test_wertung_gut_schlecht_neutral():
+    from pebs_hausanalyse.analyse.basis import Befund, wertung_von
+
+    assert wertung_von("strom.gestern_niedrig", "info") == "gut"
+    assert wertung_von("waermepumpe.zaehlerspruenge", "info") == "schlecht"
+    assert wertung_von("geraete.trockner_haeufig", "info") == "schlecht"
+    assert wertung_von("heizung.ohne_fuehler_Bad", "info") == "neutral"
+    assert wertung_von("x.y", "hinweis") == "schlecht" and wertung_von("x.y", "ok") == "gut"
+    assert wertung_von("waermepumpe.jaz_vergleich", "info", "gut") == "gut"
+    # abgehakt (Stufe ok): die eigentliche Stufe entscheidet, nicht das „ok“
+    b = Befund(id="heizung.ohne_fuehler_Bad", bereich="heizung", stufe="ok", titel="t", text="x", antwort={"stufe_vorher": "info"})
+    assert b.als_dict()["wertung"] == "neutral"
+    erg = motor.analysieren(hausdaten.bauen())
+    assert all(x["wertung"] in ("gut", "schlecht", "neutral") for x in erg["befunde"])
+
+
+def test_verlauf_zeiten_ueber_neue_staende_hinweg():
+    v = verlauf.neu()
+    t0 = JETZT - dt.timedelta(days=2)
+    verlauf.fortschreiben(v, [{"id": "a.b", "stufe": "hinweis", "titel": "T", "text": "Stand 1"}], t0)
+    t1 = t0 + dt.timedelta(days=1)  # neuer Tag, neuer Text: alter Eintrag endet mit „neu“, der Befund besteht aber weiter
+    verlauf.fortschreiben(v, [{"id": "a.b", "stufe": "hinweis", "titel": "T", "text": "Stand 2", "wertung": "schlecht"}], t1)
+    z = verlauf.zeiten(v)
+    assert z["a.b"] == {"seit": t0.isoformat(), "stand": t1.isoformat()}
+    assert v["eintraege"][-1]["wertung"] == "schlecht"
+    verlauf.fortschreiben(v, [], t1 + dt.timedelta(hours=2))
+    assert verlauf.zeiten(v) == {}
+
+
+def test_eigene_antworten_deuten():
+    from pebs_hausanalyse.analyse import hinweise as hs
+
+    assert hs.deuten("Hey, das war gar nicht so") == "falsch"
+    assert hs.deuten("Fenster war zu") == "falsch"
+    assert hs.deuten("Batterie getauscht") == "erledigt"
+    assert hs.deuten("passt so") == "hat_sich_erledigt"
+    assert hs.deuten("Handwerker bestellt") == "wartet"
+    assert hs.deuten("mache ich nicht") == "abgelehnt"
+    assert hs.deuten("Blubb") == ""
+    eigene: dict = {}
+    e = hs.eigen_merken(eigene, "  War  gar nicht so ", "2027-01-01T10:00:00")
+    assert e["text"] == "War gar nicht so" and e["bedeutung"] == "falsch"
+    assert hs.eigen_merken(eigene, "war gar nicht SO", "2027-01-02T10:00:00") is e and len(eigene) == 1
+    assert hs.eigene_liste(eigene) == [{"text": "War gar nicht so", "bedeutung": "falsch", "name": "stimmt nicht"}]
+    assert hs.status_sauber("stimmt_nicht") == "falsch" and hs.stand({"status": "falsch", "eigen": "x"}, "2027-01-01")["zu"] is True
+
+
+def test_stimmt_nicht_wird_wissen():
+    from pebs_hausanalyse.analyse import hinweise as hs
+
+    D = hausdaten.bauen()
+    erg = motor.analysieren(D)
+    ziel = next(b for b in erg["befunde"] if b["stufe"] == "hinweis")
+    wissen: list = []
+    hs.wissen_merken(wissen, ziel["id"], ziel, "war gar nicht so", "", JETZT.isoformat())
+    D = hausdaten.bauen()
+    D.meta["wissen"] = wissen
+    b = next(x for x in motor.analysieren(D)["befunde"] if x["id"] == ziel["id"])
+    assert b["wissen"]["anzahl"] == 1 and b["wissen"]["notiz"] == "war gar nicht so" and b["stufe"] == "hinweis"
+    hs.wissen_merken(wissen, ziel["id"], ziel, "wieder falsch", "", JETZT.isoformat())
+    D = hausdaten.bauen()
+    D.meta["wissen"] = wissen
+    b = next(x for bereich in motor.analysieren(D)["bereiche"].values() for x in bereich["befunde"] if x["id"] == ziel["id"])
+    assert b["stufe"] == "info" and b["wertung"] == "neutral" and b["wissen"]["zurueckgestuft"] is True
+    hs.wissen_zurueck(wissen, ziel["id"])
+    assert hs.wissen_zu(wissen, ziel["id"])["anzahl"] == 1
+    # „stimmt nicht“ gilt, solange der Befund besteht – ist er weg, fällt die Antwort weg
+    D = hausdaten.bauen()
+    D.meta["antworten"] = {ziel["id"]: {"status": "falsch", "zeit": JETZT.isoformat()}, "pv.weg": {"status": "falsch"}}
+    erg = motor.analysieren(D)
+    assert "pv.weg" in erg["_antworten_erledigt"] and ziel["id"] not in erg["_antworten_erledigt"]
+
+
+def test_fenster_seit_aus_dem_verlauf_und_flattern():
+    from pebs_hausanalyse.analyse import fenster
+
+    k9, k1 = "binary_sensor.k9_emily", "binary_sensor.k1_party"
+    D = hausdaten.bauen()
+    auf = JETZT - dt.timedelta(hours=16)
+    neustart = JETZT - dt.timedelta(hours=8)
+    s = dt.timedelta(seconds=1)
+    # Kontakt flattert beim Schließen und bleibt auf „offen“ hängen; später startet Home Assistant neu
+    D.verlauf[k9] = [(JETZT - dt.timedelta(days=36), "off", None), (auf - 3 * s, "on", None), (auf - 2 * s, "off", None),
+                     (auf - s, "on", None), (auf - s / 2, "off", None), (auf, "on", None),
+                     (neustart - 60 * s, "unavailable", None), (neustart, "on", None)]
+    D.zustaende[k9] = Zustand("on", {"friendly_name": "K9 Fenster"}, neustart)
+    D.verlauf[k1] = [(JETZT - dt.timedelta(days=36), "unavailable", None)]
+    D.zustaende[k1] = Zustand("unavailable", {"friendly_name": "K1 Fenster"}, neustart)
+    seit, mindestens, wechsel = fenster.seit_laut_verlauf(D, k9)
+    assert seit == auf and not mindestens and wechsel == 4  # nicht die Uhrzeit des Neustarts
+    B = fenster.analysieren(D)
+    titel = {b.id.split(".", 1)[1]: b for b in B.befunde}
+    assert f"unsicher_{k9}" in titel and f"offen_{k9}" not in titel
+    assert "vermutlich ist es zu" in titel[f"unsicher_{k9}"].titel and "5-mal" in titel[f"unsicher_{k9}"].text
+    assert "seit mindestens" in titel[f"nicht_erreichbar_{k1}"].text
+    # ohne Flattern bleibt es beim normalen Befund – mit der echten Zeit
+    D.verlauf[k9] = [(JETZT - dt.timedelta(days=36), "off", None), (auf, "on", None), (neustart - 60 * s, "unavailable", None), (neustart, "on", None)]
+    offen = next(b for b in fenster.analysieren(D).befunde if b.id.endswith(f"offen_{k9}"))
+    assert f"{auf.astimezone(D.tz):%d.%m. %H:%M}" in offen.text or f"{auf.astimezone(D.tz):%H:%M} Uhr" in offen.text

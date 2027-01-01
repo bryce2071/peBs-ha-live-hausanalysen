@@ -8,7 +8,7 @@ from typing import Any
 DOMAIN = "pebs_hausanalyse"
 NAME = "peBs Hausanalyse Live"
 GERAET = "Hausanalyse Live"
-VERSION = "1.27.1"
+VERSION = "1.28.0"
 REPO = "https://github.com/bryce2071/peBs-ha-live-hausanalysen"
 
 # Karte (wird von der Integration ausgeliefert und auf allen Dashboards geladen)
@@ -39,7 +39,7 @@ DIENST_ASSISTENT_ENTSCHEIDEN = "assistent_entscheiden"  # ab 1.27.0: Antwort aus
 # Antworten auf Befunde – ab 1.24.0 die Zustände von „Zu tun“ im peBs Assistenten (analyse/hinweise.py), „notiz“ ändert
 # nur die Notiz; die Werte bis 1.23 (gewollt = nichts zu tun, geaendert = erledigt, zuruecksetzen = offen) gelten weiter
 ANTWORTEN = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "spaeter", "erledigt", "hat_sich_erledigt", "abgelehnt",
-             "ignoriert", "notiz", "gewollt", "geaendert", "zuruecksetzen", "nichts_zu_tun", "nein", "ignorieren")
+             "ignoriert", "falsch", "stimmt_nicht", "eigen", "notiz", "gewollt", "geaendert", "zuruecksetzen", "nichts_zu_tun", "nein", "ignorieren")
 DIENST_GERAET = "geraet_angaben"
 DIENST_GERAET_AUSBLENDEN = "geraet_ausblenden"
 # Gerätedaten (Typenschild/Energielabel) je Gerät; Fotos liegen in config/pebs_hausanalyse/

@@ -757,6 +757,8 @@ def frage_kontext(a: dict[str, Any], ergebnis: dict[str, Any], alle: list[dict[s
         b, angezeigt = befund_finden(bid, ergebnis, alle)
         if b is not None:
             k["befund"] = befund_kontext(b)
+            if b.get("wissen"):  # ab 1.28.0: der Nutzer hat diesen Befund schon als falsch gemeldet
+                k["befund"]["frueher_falsch"] = b["wissen"]
             if not angezeigt:
                 k["befund"]["angezeigt"] = False
             ab = abhaken_befund(a, ergebnis, alle)

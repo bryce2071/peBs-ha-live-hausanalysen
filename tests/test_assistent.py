@@ -32,7 +32,7 @@ def _auftraege() -> list[dict]:
 
 
 def test_gruppen_und_jedes_thema_nur_einmal():
-    bef, vor = assi.gruppen(_befunde(), BEREICHE, _auftraege(), HEUTE, True)
+    bef, vor, _eigene = assi.gruppen(_befunde(), BEREICHE, _auftraege(), HEUTE, True)
     assert [e["id"] for e in bef["eintraege"]] == ["heizung.b", "heizung.a"]  # Störung zuerst, Hinweise gar nicht
     assert [e["id"] for e in bef["verworfen"]] == ["heizung.d"]
     a = bef["eintraege"][1]
