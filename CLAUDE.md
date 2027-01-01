@@ -458,3 +458,4 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Karte: `_imBerater()`, `_zumBerater`, `_beraterKnopf`; `_befundHtml` lässt mit Assistent bei zählenden Befunden Kreis,
   „Stand“ und Notiz weg. `tests/karte_test.js` läuft ohne Assistent (alte Bedienung). In der Karte erklärt unter
   „Wichtig zu wissen“ und „So funktioniert's“.
+- 1.27.1: Im Assistenten steht der Name des Bereichs („Wärmepumpe“) statt des Schlüssels – das Feld heißt im Ergebnis `name`.

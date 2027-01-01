@@ -146,7 +146,8 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
         if not bid or bid in gesehen or eigentliche_stufe(b) not in ZAEHLT:
             continue
         gesehen.add(bid)
-        name = str((bereiche.get(b.get("bereich")) or {}).get("titel") or b.get("bereich") or "")
+        bereich = bereiche.get(b.get("bereich")) or {}
+        name = str(bereich.get("name") or bereich.get("titel") or b.get("bereich") or "")
         e, offen = befund_eintrag(b, name, heute, je_befund.get(bid) or [])
         im_berater[bid] = offen
         (offen_b if offen else zu_b).append(e)

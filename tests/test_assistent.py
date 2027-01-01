@@ -7,7 +7,7 @@ import pytest
 from custom_components.pebs_hausanalyse import assistent as assi
 
 HEUTE = "2027-01-01"
-BEREICHE = {"heizung": {"titel": "Heizung"}}
+BEREICHE = {"heizung": {"key": "heizung", "name": "Heizung"}}  # wie im Ergebnis der Analyse
 
 
 def _befunde() -> list[dict]:
