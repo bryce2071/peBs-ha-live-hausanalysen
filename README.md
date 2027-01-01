@@ -232,6 +232,10 @@ die Frage, die Analyse und die Werte, die sie dafür liest.
 
 MIT
 
+## Neu in 1.31
+
+„Stand“ ist ein helles Feld mit Liste statt des Auswahlfelds des Geräts: antippen, Zeile wählen – oder oben eine eigene Antwort eintippen und anlegen. In Handybreite rollt die Karte nicht mehr quer.
+
 ## Neu in 1.30
 
 - Jede Notiz zu einem Befund wird gemerkt und steht dabei, wenn der Befund wiederkommt.

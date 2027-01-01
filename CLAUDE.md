@@ -41,9 +41,10 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Verlauf der Befunde | `analyse/verlauf.py` | `fortschreiben`, `abfragen` |
 | Rückfragen an Claude | `auftraege.py`, `rueckfragen.py`, Karte | `Rueckfragen`, `antwort_pruefen`, `daten_lesen`, `_rfBereichHtml` |
 | Befunde abhaken (Zustände wie „Zu tun“) | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, Karte | `_antworten_anwenden`, `async_beantworten`, `_befundHtml`, `_hAktion` |
+| Auswahl „Stand“ (Feld mit Liste, eigene Antworten anlegen) | Karte | `statusWahl`, `statusText`, `_hWahlKnopf`, `_hWahlHtml`, `_hStatusWahl` |
 | Meldung an den peBs-Verbund | `verbund.py` | `meldung` |
 | Gute/schlechte Nachricht (Punkt am Symbol), Datum je Befund | `analyse/basis.py`, `analyse/verlauf.py`, `koordinator.py`, Karte | `wertung_von`, `zeiten`, `_verlauf_fortschreiben`, `symbolHtml`, `datumKurz`, `seitText` |
-| „Stimmt nicht“, Wissen, eigene Antworten | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, `assistent.py`, Karte | `deuten`, `wissen_merken`, `_wissen_anwenden`, `async_antwort_bedeutung`, `antwort_eintraege`, `_hEigenHtml`, `wissenHtml` |
+| „Stimmt nicht“, Wissen, eigene Antworten | `analyse/hinweise.py`, `analyse/motor.py`, `koordinator.py`, `assistent.py`, Karte | `deuten`, `wissen_merken`, `_wissen_anwenden`, `async_antwort_bedeutung`, `antwort_eintraege`, `_hWahlHtml`, `wissenHtml` |
 | Fenster: echtes „seit“, flatternder Kontakt | `analyse/fenster.py` | `seit_laut_verlauf`, `FLATTERN_WECHSEL` |
 | Typenschild-Fotos | `image.py`, `__init__.py` | `Typenschild`, `TypenschildAnsicht` |
 | Sensoren, Knöpfe, Mess-Solltemperatur | `sensor.py`, `button.py`, `number.py` | `BereichSensor`, `KennzahlSensor`, `Messtemperatur` |
@@ -501,8 +502,8 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   zählt) → Bedeutung aus `BEDEUTUNGEN`, sonst „“ = Befund auf „zu klären“. Die Antwort am Befund trägt `eigen`.
   Bedeutung setzen: `koordinator.async_antwort_bedeutung` (Dienst `befund_beantworten` mit `antwort: eigen`, `eigen`,
   `bedeutung`; aus dem Assistenten Gruppe `antworten`, Aktion = Bedeutung) – stellt alle so beantworteten Befunde um.
-- Karte: `statusWahl(st, spaeter, eigene, eigen)` mit Gruppe „eigene Antworten“ (Wert `eigen:<Text>`, `__eigen` öffnet
-  `_hEigenHtml`), Liste vom Status-Sensor (Attribut `eigene_antworten`, nicht im Verlauf) bzw. aus der Dienst-Antwort.
+- Karte: `statusWahl(st, spaeter, eigene, eigen)` mit Gruppe „eigene Antworten“ (Wert `eigen:<Text>`; neu anlegen seit
+  1.31.0 über das Suchfeld, siehe „„Stand“ als Feld mit Liste“), Liste vom Status-Sensor (Attribut `eigene_antworten`, nicht im Verlauf) bzw. aus der Dienst-Antwort.
 - Assistent: `FORM_ZUSTAND` mit `falsch`, Auswahl zusätzlich `eigen:<Text>`, Feld `eigene_antwort` (freier Text geht
   vor), Gruppe `GRUPPE_ANTWORTEN` („Hausanalyse: neue Antworten“, `antwort_eintraege`). Der Assistent zeigt Gruppen und
   Felder allgemein – dort war nichts zu ändern.
@@ -547,3 +548,22 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Grenze, so auch in der Hilfe gesagt: Die Integration versteht den Text nicht – sie zeigt ihn wieder und gibt ihn an
   Claude weiter. Schlüsse aus dem Text zieht nur Claude bei einer Rückfrage.
 - Karte: `symbolHtml` zeichnet für neutral `.w-punkt.w-i` (blaues, kursives „i“) – jede Zeile hat eine Kennzeichnung.
+
+## „Stand“ als Feld mit Liste (ab 1.31.0, Vorlage für alle peBs-Karten)
+
+- Wunsch des Nutzers (1.1.2027): Auswahlfelder, die er selbst erweitern kann, sollen aussehen wie „Gerätekategorie“ in
+  peBs Geräteverwaltung (`_katHtml`): helles Feld mit Wert und Pfeil, darunter klappt ein Kasten mit „Suchen oder neu …“
+  und der Liste auf. Die Hausanalyse ist die erste Karte damit; **die übrigen Karten erst umbauen, wenn er diese
+  freigegeben hat – dann alle in einem Rutsch** (er will nicht je Karte einzeln „weiter“ sagen).
+- Karte: `statusGruppen`, `statusText` (Text auf dem Knopf), `statusWahl(st, spaeter, eigene, eigen, text)` liefert die
+  Zeilen (`button.zu-treffer[data-wert]`, Gruppen `.zu-gruppe`, der jetzige Stand `.an`); passt `text` zu keiner Zeile
+  genau, unten „… als eigene Antwort anlegen“ (`data-wert="__eigen"`, `data-text`). `_hWahlKnopf` (`button.kat-knopf.st-knopf`,
+  Aktion `h-wahl-auf`), `_hWahlHtml` (`.suche-box`), Zustand `_hWahlAuf` {id, text, st, spaeter, eigen}, `_hWahlAnbinden`
+  (Liste filtert ohne Neuzeichnen, Klick per Delegation, Enter nimmt den einzigen Treffer), `_hStatusWahl(wert, text)`.
+  Das Formular „eigene Antwort eintippen“ (`_hEigenHtml`, `h-eigen-ok`) gibt es nicht mehr – neu anlegen geht über das Suchfeld.
+- Klassen und Maße wie in der Geräteverwaltung (`kat-knopf`, `suche-box`, `such`, `zu-liste`, `zu-treffer`). Abweichungen
+  hier: Gruppenüberschriften, Liste bis 70 % der Bildhöhe (dort 300 px), das Suchfeld bekommt beim Aufklappen keinen
+  Fokus (am Handy ginge sonst die Tastatur über der Liste auf).
+- Dazu behoben: In Handybreite schob ein langer Titel den Betrag aus dem Bild (Querrollen) – die Befund-Zeile bricht
+  jetzt um (`flex-wrap`), der Betrag steht rechts (`margin-left: auto`).
+- Hilfe: „Wichtig zu wissen“ („„Stand“ als Feld mit Liste (neu in 1.31)“). Test: `tests/karte_test.js`.

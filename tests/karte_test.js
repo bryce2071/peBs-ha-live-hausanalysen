@@ -17,7 +17,7 @@ globalThis.document = { createElement: () => ({}) };
 require(path.join(__dirname, "..", "custom_components", "pebs_hausanalyse", "frontend", "hausanalyse-karte.js"));
 const {
   ordnen, miniMarkdown, esc, verlaufGruppen, zeitraumText, antwortText, zahlDe, stufe, messtempHilfe, ausblendenFrage, HausanalyseKarte,
-  bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage, befundStand, antwortWort, statusWahl,
+  bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage, befundStand, antwortWort, statusWahl, statusText,
 } = globalThis.hausanalyseKarte;
 
 const bereiche = [
@@ -65,9 +65,17 @@ assert.equal(antwortWort({ status: "hat_sich_erledigt", zu: true }), "nichts zu 
 assert.equal(antwortWort({ status: "offen", offen: true, besteht: true }), "erledigt – besteht aber weiterhin");
 {
   const w = statusWahl("spaeter", "2027-01-04");
-  assert.ok(w.includes('<optgroup label="noch zu tun">') && w.includes('<optgroup label="abschließen">'));
-  assert.ok(w.includes('<option value="spaeter" selected>später – ab ') && w.includes('<option value="hat_sich_erledigt" >nichts zu tun</option>'));
-  assert.ok(statusWahl("offen").includes('<option value="spaeter" >später …</option>'));
+  // ab 1.31.0: Liste zum Antippen wie „Gerätekategorie“ in peBs Geräteverwaltung statt <select>
+  assert.ok(w.includes('<div class="zu-gruppe">noch zu tun</div>') && w.includes('<div class="zu-gruppe">abschließen</div>') && !w.includes("<option"));
+  assert.ok(w.includes('<button type="button" class="zu-treffer an" data-wert="spaeter">später – ab ') && w.includes('<button type="button" class="zu-treffer" data-wert="hat_sich_erledigt">nichts zu tun</button>'));
+  assert.ok(statusWahl("offen").includes('data-wert="spaeter">später …</button>') && !statusWahl("offen").includes("eigene Antworten"));
+  // Suchtext grenzt ein; passt er zu keiner Zeile genau, gibt es „… als eigene Antwort anlegen“
+  const g = statusWahl("offen", "", [], "", "  erl ");
+  assert.ok(g.includes('data-wert="erledigt"') && !g.includes('data-wert="offen"') && g.includes('data-wert="__eigen" data-text="erl"><b>„erl“ als eigene Antwort anlegen</b>'));
+  assert.ok(!statusWahl("offen", "", [], "", "Erledigt").includes("__eigen") && !statusWahl("offen", "", [{ text: "Blubb", bedeutung: "" }], "", "blubb").includes("__eigen"));
+  assert.ok(statusWahl("offen", "", [], "", "<x>").includes('data-text="&lt;x&gt;"') && statusWahl("offen", "", [], "", "<x>").includes("„&lt;x&gt;“"));
+  assert.equal(statusText("spaeter", ""), "später");
+  assert.ok(statusText("spaeter", "2027-01-04").startsWith("später – ab ") && statusText("falsch") === "stimmt nicht – die Meldung war falsch" && statusText("erledigt", "", "getauscht") === "getauscht");
 }
 
 // ---------------------------------------------------------------- Rückfragen an Claude
@@ -112,9 +120,10 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(wissenHtml({ wissen: { anzahl: 2, zuletzt: seit, notiz: "war <zu>", zurueckgestuft: true } }).includes("2-mal als falsch gemeldet (zuletzt 01.01.) – damals: „war &lt;zu&gt;“. Sie steht deshalb nur noch als Info da."));
   assert.equal(wissenHtml({}), "");
   const wahl = statusWahl("falsch", "", [{ text: "war gar nicht so", bedeutung: "falsch", name: "stimmt nicht" }, { text: "Blubb", bedeutung: "", name: "noch unklar" }], "");
-  assert.ok(wahl.includes('<option value="falsch" selected>stimmt nicht – die Meldung war falsch</option>'));
-  assert.ok(wahl.includes('<option value="eigen:war gar nicht so" >war gar nicht so (= stimmt nicht)</option>') && wahl.includes("Blubb (= noch unklar)") && wahl.includes('value="__eigen"'));
-  assert.ok(statusWahl("falsch", "", [{ text: "Blubb", bedeutung: "", name: "" }], "Blubb").includes('<option value="eigen:Blubb" selected>'));
+  assert.ok(wahl.includes('class="zu-treffer an" data-wert="falsch">stimmt nicht – die Meldung war falsch</button>'));
+  assert.ok(wahl.includes('class="zu-treffer" data-wert="eigen:war gar nicht so">war gar nicht so (= stimmt nicht)</button>') && wahl.includes("Blubb (= noch unklar)") && wahl.includes('<div class="zu-gruppe">eigene Antworten</div>'));
+  const we = statusWahl("falsch", "", [{ text: "Blubb", bedeutung: "", name: "" }], "Blubb");
+  assert.ok(we.includes('class="zu-treffer an" data-wert="eigen:Blubb">') && !we.includes('class="zu-treffer an" data-wert="falsch"'));
 }
 
 // Karte zeichnen: Kosten-Zeile, Betrag in der Titelzeile, Antwort-Knöpfe, Antwort, Verlauf
@@ -151,8 +160,8 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(html.includes('<span class="lbl">Kosten: </span>keine, solange …'));
   assert.ok(html.includes('≈ 8 €/Jahr</span>') && html.includes('<span class="h-chip" title="Ventile offen">nichts zu tun am '));
   assert.ok(html.includes('data-aktion="h-haken" data-id="heizung.komfort_an_climate.h3" data-wert="offen"'));
-  assert.ok(html.includes('<select class="st-wahl st-hat_sich_erledigt" data-hinweis="heizung.komfort_an_climate.h3"')
-    && html.includes('<option value="hat_sich_erledigt" selected>nichts zu tun</option>'));
+  assert.ok(html.includes('<button type="button" class="kat-knopf st-knopf st-hat_sich_erledigt" data-aktion="h-wahl-auf" data-id="heizung.komfort_an_climate.h3" data-vorher="hat_sich_erledigt"')
+    && html.includes('aria-expanded="false"') && html.includes('<span>nichts zu tun</span><ha-icon icon="mdi:chevron-down">') && !html.includes("<select class=\"st-wahl") && !html.includes('class="suche-box"'));
   assert.ok(html.includes("„Erledigt“ zuklappen") && !html.includes('data-wert="gewollt"') && !html.includes('data-aktion="ausblenden"'));
   assert.ok(html.includes(">Ventile offen</textarea>") && html.includes('data-aktion="h-notiz"'));
   assert.ok(html.includes('data-k="verlauf"') && !html.includes('class="tag"'));
@@ -558,7 +567,7 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   // abgeschlossen: nicht unter den offenen, sondern zugeklappt unter „Erledigt“; offene haben den Kreis zum Abhaken
   assert.ok(!html.includes('<span class="t">So gewollt</span>') && html.includes('data-key="erledigt:strom"'));
   assert.ok(html.includes('data-aktion="h-haken" data-id="strom.bilanz" data-wert="erledigt" data-vorher="offen"'));
-  assert.ok(html.includes('<select class="st-wahl st-offen" data-hinweis="strom.bilanz"'));
+  assert.ok(html.includes('class="kat-knopf st-knopf st-offen" data-aktion="h-wahl-auf" data-id="strom.bilanz"'));
   // die Erklärung nennt die Stufen und wie gezählt wird
   { const erkl = karteSt._hilfeBefunde() + karteSt._hilfeAllgemein(); // ab 1.26.0 hinter dem Fragezeichen über der Karte
     assert.ok(erkl.includes("Warnung (orange, bitte prüfen)") && erkl.includes("zusammen ergeben sie die Zahlen oben")); }

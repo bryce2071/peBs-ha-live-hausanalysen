@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.30.0";
+  const VERSION = "1.31.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -117,11 +117,30 @@
   const tagText = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: String(iso).slice(0, 4) === String(new Date().getFullYear()) ? undefined : "2-digit" });
   const SPAETER_WAHL = [["Morgen", () => tagPlus(1)], ["In 3 Tagen", () => tagPlus(3)], ["In 1 Woche", () => tagPlus(7)], ["In 2 Wochen", () => tagPlus(14)], ["In 1 Monat", () => monatPlus(1)]];
   // Auswahl an jedem Befund: was noch zu tun ist (mit „später …“), darunter die Abschlüsse – wie im Assistenten
-  const statusWahl = (st, spaeter = "", eigene = [], eigen = "") => [
+  const statusGruppen = (st, spaeter = "", eigene = []) => [
     ["noch zu tun", [...AUFGABE_STATUS.filter(([k]) => !STATUS_ABSCHLUSS.includes(k)), ["spaeter", st === "spaeter" && spaeter ? `später – ab ${tagText(spaeter)}` : "später …"]]],
     ["abschließen", AUFGABE_STATUS.filter(([k]) => STATUS_ABSCHLUSS.includes(k))],
-    ["eigene Antworten", [...(eigene || []).map((e) => [EIGEN + e.text, `${e.text} (= ${e.bedeutung ? e.name : "noch unklar"})`]), [EIGEN_NEU, "eigene Antwort eintippen …"]]],
-  ].map(([titel, liste]) => `<optgroup label="${titel}">${liste.map(([k, n]) => `<option value="${esc(k)}" ${(eigen ? k === EIGEN + eigen : k === st) ? "selected" : ""}>${esc(n)}</option>`).join("")}</optgroup>`).join("");
+    ["eigene Antworten", (eigene || []).map((e) => [EIGEN + e.text, `${e.text} (= ${e.bedeutung ? e.name : "noch unklar"})`, e.text])],
+  ];
+  /** Was auf dem Knopf „Stand“ steht: die eigene Antwort in deinen Worten, sonst der Name des Stands. */
+  const statusText = (st, spaeter = "", eigen = "") => eigen || (st === "spaeter" && spaeter ? `später – ab ${tagText(spaeter)}` : STATUS_NAME[st] && st !== "falsch" ? (AUFGABE_STATUS.find(([k]) => k === st) || [0, STATUS_NAME[st]])[1] : st === "falsch" ? "stimmt nicht – die Meldung war falsch" : st);
+  /** Auswahl „Stand“ (ab 1.31.0 wie „Gerätekategorie“ in peBs Geräteverwaltung): Zeilen zum Antippen, nach `text`
+   *  gefiltert; passt der Text zu keiner Zeile genau, steht unten „… als eigene Antwort anlegen“ (Wert „__eigen“). */
+  const statusWahl = (st, spaeter = "", eigene = [], eigen = "", text = "") => {
+    const t = String(text || "").trim().replace(/\s+/g, " ");
+    const klein = t.toLowerCase();
+    let gleich = false;
+    const zeile = (wert, inhalt, an, extra = "") => `<button type="button" class="zu-treffer${an ? " an" : ""}" data-wert="${esc(wert)}"${extra}>${inhalt}</button>`;
+    const html = statusGruppen(st, spaeter, eigene).map(([titel, liste]) => {
+      const passt = liste.filter(([k, n, roh]) => {
+        if (klein && (n.toLowerCase() === klein || (roh || "").toLowerCase() === klein)) gleich = true;
+        return !klein || n.toLowerCase().includes(klein);
+      });
+      return passt.length ? `<div class="zu-gruppe">${titel}</div>` + passt.map(([k, n]) => zeile(k, esc(n), eigen ? k === EIGEN + eigen : k === st)).join("") : "";
+    }).join("");
+    return html + (t && !gleich ? zeile(EIGEN_NEU, `<b>„${esc(t)}“ als eigene Antwort anlegen</b>`, false, ` data-text="${esc(t)}"`) : "")
+      || `<div class="zu-gruppe">nichts gefunden</div>`;
+  };
   /** Stand der Antwort an einem Befund (ab 1.24.0 {status, offen, zu, spaeter, wieder, besteht, zeit, von, notiz,
    *  stufe_vorher}); Antworten bis 1.23 (Verlauf) hießen gewollt = nichts zu tun, geaendert = erledigt, notiz. */
   const befundStand = (a) => {
@@ -501,13 +520,13 @@
       .g-bereich > h3, .g-bereich > h4 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0 0 8px; } .g-bereich > h3 ha-icon, .g-bereich > h4 ha-icon { --mdc-icon-size: 21px; color: var(--f, var(--primary-color)); flex: none; }
     details.bereich.mit-zahl { background: color-mix(in srgb, var(--f) 9%, transparent); border: 1px solid color-mix(in srgb, var(--f) 40%, transparent); border-left: 6px solid var(--f); border-radius: 12px; padding: 0 8px; margin: 10px 0; }
     details.befund.zaehlt { background: var(--card-background-color, #fff); border: 1px solid color-mix(in srgb, var(--f) 45%, transparent); border-left: 4px solid var(--f); border-radius: 10px; padding: 2px 8px; }
-    details.befund > summary { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; list-style: none; padding: 4px 0; }
+    details.befund > summary { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: flex-start; cursor: pointer; list-style: none; padding: 4px 0; }
     details.befund > summary ha-icon { --mdc-icon-size: 20px; flex: none; }
-    details.befund > summary .t { flex: 1; }
+    details.befund > summary .t { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; } /* ab 1.31.0: am Handy rutscht der Titel unter Stufe und Datum, statt den Betrag aus dem Bild zu schieben */
     .befund .koerper { padding: 2px 0 6px 28px; font-size: 0.92em; line-height: 1.4; }
     .befund .koerper p { margin: 4px 0; }
     .befund .koerper .lbl { font-weight: 600; }
-    details.befund > summary .euro { font-size: 0.8em; color: var(--secondary-text-color); white-space: nowrap; padding-top: 2px; }
+    details.befund > summary .euro { margin-left: auto; font-size: 0.8em; color: var(--secondary-text-color); white-space: nowrap; padding-top: 2px; }
     details.befund > summary .sym { position: relative; flex: none; display: inline-flex; }
     details.befund > summary .w-punkt { position: absolute; right: -4px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%;
       border: 2px solid var(--card-background-color, #fff); }
@@ -528,9 +547,6 @@
     .befund .koerper .wissen { display: flex; gap: 6px; align-items: flex-start; padding: 5px 8px; border-radius: 8px;
       background: color-mix(in srgb, var(--info-color, #039be5) 10%, transparent); border: 1px solid color-mix(in srgb, var(--info-color, #039be5) 40%, transparent); }
     .befund .koerper .wissen ha-icon { --mdc-icon-size: 18px; flex: none; color: var(--info-color, #039be5); }
-    .st-wahl.st-falsch { font-style: italic; }
-    .eigen-form input[type="text"] { flex: 1 1 180px; min-width: 0; font: inherit; font-size: 0.92em; padding: 5px 8px; border-radius: 8px;
-      border: 1px solid var(--divider-color); background: var(--card-background-color, #fff); color: var(--primary-text-color); }
     .befund .koerper .seit-lang { color: var(--secondary-text-color); font-size: 0.85em; }
     .befund .wann { display: block; font-size: 0.78em; color: var(--secondary-text-color); }
     .verlauf .tag { font-weight: 600; font-size: 0.85em; margin: 12px 0 2px; color: var(--secondary-text-color); }
@@ -578,14 +594,27 @@
     .h-chip.st-zu_pruefen { color: color-mix(in srgb, var(--warning-color, #ffa600) 70%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--warning-color, #ffa600) 60%, transparent); font-weight: 600; }
     .h-chip.st-zu_klaeren { color: color-mix(in srgb, #e65100 75%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, #e65100 60%, transparent); font-weight: 600; }
     .h-chip.st-wartet { color: var(--primary-color); border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); font-weight: 600; }
-    .h-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 6px; }
-    .st-wahl { border: 1px solid var(--divider-color); border-radius: 10px; background: transparent; color: var(--primary-text-color); font: inherit; font-size: 0.9em; padding: 2px 6px; cursor: pointer; }
-    .st-wahl option, .st-wahl optgroup { color: initial; }
-    .st-wahl.st-zu_pruefen { color: color-mix(in srgb, var(--warning-color, #ffa600) 70%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, var(--warning-color, #ffa600) 60%, transparent); font-weight: 600; }
-    .st-wahl.st-zu_klaeren { color: color-mix(in srgb, #e65100 75%, var(--primary-text-color, #212121)); border-color: color-mix(in srgb, #e65100 60%, transparent); font-weight: 600; }
-    .st-wahl.st-wartet, .st-wahl.st-spaeter { color: var(--primary-color); border-color: color-mix(in srgb, var(--primary-color) 60%, transparent); font-weight: 600; }
-    .st-wahl.st-erledigt { color: var(--success-color, #43a047); }
-    .st-wahl.st-hat_sich_erledigt, .st-wahl.st-abgelehnt, .st-wahl.st-ignoriert { font-style: italic; }
+    /* Auswahl „Stand“ (ab 1.31.0): Knopf und Liste wie „Gerätekategorie“ in peBs Geräteverwaltung */
+    .h-wahl { display: grid; gap: 4px; margin: 0 0 6px; } .h-wahl .lbl { font-size: 0.85em; font-weight: 400; color: var(--secondary-text-color); }
+    .h-wahl .h-link { justify-self: start; }
+    button.kat-knopf { display:flex; align-items:center; gap:6px; width:100%; box-sizing:border-box; font:inherit; text-align:left; padding:7px 9px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); cursor:pointer; }
+    .kat-knopf span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .kat-knopf ha-icon { --mdc-icon-size:18px; flex:none; color: var(--secondary-text-color); }
+    .suche-box { border:1px solid var(--divider-color); border-radius:12px; padding:8px 10px; margin:0 0 8px; background:var(--secondary-background-color, rgba(127,127,127,.04)); }
+    .such { display:flex; gap:6px; align-items:center; flex-wrap:wrap; width:100%; }
+    .such input { flex:1 1 180px; min-width:0; font:inherit; font-size:.88rem; padding:7px 9px; border-radius:10px; border:1px solid var(--divider-color); background:var(--card-background-color); color:var(--primary-text-color); box-sizing:border-box; }
+    .zu-liste { max-height:min(70vh, 560px); overflow-y:auto; overscroll-behavior:contain; margin-top:6px; }
+    button.zu-treffer { display:block; width:100%; box-sizing:border-box; text-align:left; font:inherit; font-size:.86rem; color:inherit; background:none; border:0; border-top:1px solid var(--divider-color); padding:9px 8px; cursor:pointer; overflow-wrap:anywhere; }
+    button.zu-treffer b { display:block; font-weight:500; }
+    button.zu-treffer.an { background:rgba(37,125,224,.12); }
+    button.zu-treffer:hover { background:rgba(127,127,127,.12); }
+    .zu-gruppe { font-size:.72rem; letter-spacing:.04em; text-transform:uppercase; color:var(--secondary-text-color); padding:8px 8px 3px; }
+    .zu-gruppe + button.zu-treffer { border-top:0; }
+    .zu-hinweis { font-size:.78rem; color:var(--secondary-text-color); padding:6px 8px 0; border-top:1px solid var(--divider-color); margin-top:4px; }
+    .st-knopf.st-zu_pruefen span { color: color-mix(in srgb, var(--warning-color, #ffa600) 70%, var(--primary-text-color, #212121)); font-weight: 600; }
+    .st-knopf.st-zu_klaeren span { color: color-mix(in srgb, #e65100 75%, var(--primary-text-color, #212121)); font-weight: 600; }
+    .st-knopf.st-wartet span, .st-knopf.st-spaeter span { color: var(--primary-color); font-weight: 600; }
+    .st-knopf.st-erledigt span { color: var(--success-color, #43a047); }
     button.h-link { border: 0; background: none; padding: 0; font: inherit; font-size: 0.9em; color: var(--primary-color); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
     .spaeter-form { display: grid; gap: 6px; margin: 4px 0 8px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--primary-color) 45%, transparent); border-radius: 10px; background: var(--card-background-color, #fff); }
     .spaeter-form .sf-text { font-size: 0.9em; color: var(--secondary-text-color); } .spaeter-form .sf-text ha-icon { --mdc-icon-size: 16px; margin-right: 4px; vertical-align: -3px; }
@@ -3360,11 +3389,12 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>„Stand“ als Feld mit Liste (neu in 1.31):</b> „Stand“ ist kein schwarzes Auswahlfeld des Geräts mehr, sondern sieht aus wie „Gerätekategorie“ in der Geräteverwaltung: ein helles Feld mit dem jetzigen Stand und einem Pfeil. Antippen klappt darunter die Liste auf – <b>noch zu tun</b>, <b>abschließen</b> und deine <b>eigenen Antworten</b>, der jetzige Stand ist blau hinterlegt. Eine Zeile antippen speichert sofort (oben erscheint die Meldung mit „Rückgängig“); noch einmal aufs Feld tippen klappt die Liste ohne Änderung zu. Im Feld <b>Suchen oder neu …</b> darüber kannst du die Liste eingrenzen oder eine eigene Antwort eintippen: Passt sie zu keiner Zeile, steht unten „… als eigene Antwort anlegen“. Die Tastatur geht erst auf, wenn du ins Suchfeld tippst.",
         "<b>Jede Notiz wird gemerkt (neu in 1.30):</b> Nicht nur bei „stimmt nicht“: Was du im Feld unter „Stand“ als Grund oder Notiz schreibst, hält die Hausanalyse bei jedem Stand dauerhaft fest (die letzten 300 Antworten, mit Befund, Stand und Datum). Kommt derselbe Befund später wieder, steht blau hinterlegt dabei „Früher dazu geantwortet: 20.12. nichts zu tun – ‚…‘“. Claude bekommt die gemerkten Antworten bei jeder Rückfrage mit und soll nichts noch einmal empfehlen, was du schon abgelehnt oder erklärt hast. Ehrlich dazu: Die Hausanalyse selbst liest den Text nicht wie ein Mensch – sie zeigt ihn wieder an und gibt ihn an Claude weiter; von selbst zurückgestuft wird ein Befund nur nach zweimal „stimmt nicht“. Änderst du die Notiz oder den Stand, gilt die neue Antwort.",
         "<b>„i“ für nur zur Kenntnis (neu in 1.30):</b> Befunde, die weder gut noch schlecht sind, haben am Symbol jetzt ein kleines blaues, schräges „i“ statt gar keinem Punkt – so trägt jede Zeile eine Kennzeichnung: grün, rot oder „i“.",
         "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>„Stimmt nicht“ – die Hausanalyse lernt dazu (neu in 1.28):</b> War eine Meldung falsch (das Fenster war gar nicht offen, der Wert war ein Messfehler), wähle unter „Stand“ <b>stimmt nicht – die Meldung war falsch</b> und schreib ins Feld darunter, was wirklich war. Der Befund ist damit abgeschlossen, solange er besteht. Die Hausanalyse merkt sich den Fall dauerhaft (die letzten 300): Kommt dieselbe Meldung wieder, steht blau hinterlegt dabei „Vorsicht: schon einmal als falsch gemeldet – damals: …“; nach zwei Meldungen wird eine Verbesserung nur noch als neutrale Info gezeigt (Warnungen und Störungen bleiben, was sie sind). Claude bekommt die gemerkten Fälle bei jeder Rückfrage mit. Nimmst du „stimmt nicht“ zurück (Rückgängig, anderer Stand), ist der Fall wieder vergessen. Im Persönlichen Assistenten gibt es denselben Stand unter „Anders beantworten …“.",
-        "<b>Eigene Antworten (neu in 1.28):</b> Unter „Stand“ kannst du ganz unten <b>eigene Antwort eintippen …</b> wählen und in deinen Worten antworten (höchstens 60 Zeichen). Die Hausanalyse liest heraus, was gemeint ist – „war gar nicht so“ = stimmt nicht, „Handwerker bestellt“ = wartet auf Antwort, „passt so“ = nichts zu tun, „getauscht“ = erledigt – und zeigt dir das sofort an („… verstanden als …“). Jede eigene Antwort steht danach in allen Auswahlen mit ihrer Bedeutung dahinter (die letzten 40). <b>Versteht sie eine Antwort nicht</b>, steht der Befund auf „zu klären“, und im Persönlichen Assistenten fragt „Zu tun“ › „Zu entscheiden“ › „Hausanalyse: neue Antworten“ einmal, was sie bedeutet – das gilt dann für alle Befunde mit dieser Antwort und ändert sich dort auch wieder.",
+        "<b>Eigene Antworten (neu in 1.28):</b> Unter „Stand“ tippst du oben ins Feld <b>Suchen oder neu …</b> deine Antwort in deinen Worten (höchstens 60 Zeichen) und tippst darunter auf <b>„…“ als eigene Antwort anlegen</b>. Die Hausanalyse liest heraus, was gemeint ist – „war gar nicht so“ = stimmt nicht, „Handwerker bestellt“ = wartet auf Antwort, „passt so“ = nichts zu tun, „getauscht“ = erledigt – und zeigt dir das sofort an („… verstanden als …“). Jede eigene Antwort steht danach in allen Auswahlen mit ihrer Bedeutung dahinter (die letzten 40). <b>Versteht sie eine Antwort nicht</b>, steht der Befund auf „zu klären“, und im Persönlichen Assistenten fragt „Zu tun“ › „Zu entscheiden“ › „Hausanalyse: neue Antworten“ einmal, was sie bedeutet – das gilt dann für alle Befunde mit dieser Antwort und ändert sich dort auch wieder.",
         "<b>Aufgeklappter Befund klar gegliedert (neu in 1.28):</b> Ein offener Befund hat einen Rahmen, damit du siehst, wo der nächste beginnt. Innen trennen Linien drei Teile: oben die <b>Information</b> (Text, Kosten, Warum, Tipp, dazu Kopieren, Teilen, Als Aufgabe), dann <b>Deine Entscheidung</b> (Stand und das Notizfeld gehören zusammen: Die Notiz ist der Grund zu deinem Stand – sie steht am Befund und im Verlauf, Claude bekommt sie bei jeder Rückfrage mit, und bei „stimmt nicht“ merkt sich die Hausanalyse sie als das, was wirklich war), zuletzt <b>Frage an Claude</b>.",
         "<b>Fensterkontakte genauer gelesen (neu in 1.28):</b> „Seit wann“ ein Fenster offen oder ein Kontakt nicht erreichbar ist, kommt jetzt aus dem Verlauf der letzten 36 Tage – vorher stand dort nach jedem Neustart von Home Assistant die Uhrzeit des Neustarts („mindestens“ heißt: schon länger, als der Verlauf reicht). Wechselte ein Kontakt beim letzten Schalten binnen Sekunden mehrmals zwischen offen und zu und blieb auf „offen“ stehen, heißt der Befund <b>„… meldet ‚offen‘ – vermutlich ist es zu“</b> und rechnet keine Lüftungskosten: So sieht ein geschlossenes Fenster aus, dessen Magnet an der Schaltgrenze sitzt.",
         "<b>Gute und schlechte Nachrichten (neu in 1.28):</b> Am Symbol jedes Befunds sitzt unten rechts ein kleiner Punkt. <b>Grün</b> = gute Nachricht (z. B. „Arbeitszahl über Durchschnitt“, „Heizkosten-Vergleich: niedrig“, weniger Strom als üblich) – der Betrag rechts steht dann ebenfalls grün. <b>Rot</b> = kostet Geld, stört oder verfälscht die Auswertung: alle Verbesserungen, Warnungen und Störungen, dazu Infos wie „Zählerstände springen“ oder „Leistung wird negativ gemessen“ – der Betrag steht rot. <b>Kleines blaues „i“</b> (seit 1.30, vorher ohne Punkt) = nur zur Kenntnis, weder gut noch schlecht. Die Farbe des Symbols selbst zeigt weiter die Stufe (blau Info, gelb Verbesserung, orange Warnung, rot Störung). Im Verlauf haben die Einträge denselben Punkt; Einträge von vor 1.28 bekommen ihn nach ihrer Stufe.",
@@ -3726,12 +3756,12 @@
         + this._hChips(s)
         + (f.kosten_kurz ? `<span class="euro w-${wertungVon(f)}">${esc(f.kosten_kurz)}</span>` : "")
         + `</summary><div class="koerper">${seitText(f) ? `<p class="seit-lang">${esc(seitText(f))}</p>` : ""}${wissenHtml(f)}${this._befundKoerper(f)}${this._befundWg(f)}`
-        + (imBerater ? `<div class="antwort abschnitt"><div class="ab-titel"><ha-icon icon="mdi:checkbox-marked-circle-outline"></ha-icon>Deine Entscheidung</div><div class="knoepfe klein">${this._beraterKnopf("befunde", f.id, !zu && !zurueck)}</div></div>` : `<div class="antwort abschnitt"><div class="ab-titel"><ha-icon icon="mdi:checkbox-marked-circle-outline"></ha-icon>Deine Entscheidung</div><div class="h-wahl"><span class="lbl">Stand:</span>`
-        + `<select class="st-wahl st-${esc(st)}" data-hinweis="${id}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="Stand ändern" aria-label="Stand von „${esc(f.titel)}“">${statusWahl(st, s.spaeter, this._eigeneAntworten(), s.eigen || "")}</select>`
+        + (imBerater ? `<div class="antwort abschnitt"><div class="ab-titel"><ha-icon icon="mdi:checkbox-marked-circle-outline"></ha-icon>Deine Entscheidung</div><div class="knoepfe klein">${this._beraterKnopf("befunde", f.id, !zu && !zurueck)}</div></div>` : `<div class="antwort abschnitt"><div class="ab-titel"><ha-icon icon="mdi:checkbox-marked-circle-outline"></ha-icon>Deine Entscheidung</div><div class="h-wahl"><span class="lbl">Stand</span>`
+        + this._hWahlKnopf(f, s, st)
         + (zurueck ? `<button class="h-link" data-aktion="h-zurueckholen" data-id="${id}" data-spaeter="${esc(s.spaeter)}">jetzt zurückholen</button>` : "")
         + `</div>`
+        + (this._hWahlAuf && this._hWahlAuf.id === f.id ? this._hWahlHtml(f.id) : "")
         + (this._hSpaeterAuf && this._hSpaeterAuf.id === f.id ? this._hSpaeterHtml(f.id) : "")
-        + (this._hEigenAuf && this._hEigenAuf.id === f.id ? this._hEigenHtml(f.id) : "")
         + `<textarea rows="2" data-entwurf="${id}" `
         + `placeholder="${st === "falsch" ? "Was war wirklich? – z. B. „Das Fenster war zu, der Kontakt hing“. Das merkt sich die Hausanalyse für später." : "Grund oder Notiz (optional) – z. B. warum nichts zu tun ist, was du geändert hast oder was wirklich war"}">${esc(entwurf)}</textarea>`
         + `<div class="knoepfe klein"><button data-aktion="h-notiz" data-id="${id}"><ha-icon icon="mdi:note-edit-outline"></ha-icon>Notiz speichern</button></div></div>`)
@@ -3787,11 +3817,19 @@
       return (s && s.attributes.eigene_antworten) || [];
     }
 
-    _hEigenHtml(id) {
-      return `<div class="spaeter-form eigen-form" data-anker="h-eigen:${esc(id)}">`
-        + `<div class="sf-text"><ha-icon icon="mdi:tag-plus-outline"></ha-icon>Eigene Antwort in deinen Worten, z. B. „war gar nicht so“ oder „Handwerker kommt“. Die Hausanalyse liest heraus, was das heißt (erledigt, stimmt nicht, später …), und bietet sie dir danach in jeder Auswahl an. Versteht sie die Antwort nicht, steht der Befund auf „zu klären“, und der Persönliche Assistent fragt unter „Zu entscheiden“, was sie bedeutet.</div>`
-        + `<div class="sf-zeile"><input type="text" maxlength="60" data-h-eigen="${esc(id)}" placeholder="Deine Antwort (höchstens 60 Zeichen)" aria-label="Eigene Antwort">`
-        + `<span class="knoepfe klein"><button data-aktion="h-eigen-ok" data-id="${esc(id)}">Übernehmen</button><button data-aktion="h-eigen-weg">Abbrechen</button></span></div></div>`;
+    /** Knopf „Stand“ (ab 1.31.0): sieht aus wie „Gerätekategorie“ in peBs Geräteverwaltung – Wert, Pfeil, klappt die Liste auf. */
+    _hWahlKnopf(f, s, st) {
+      const auf = !!(this._hWahlAuf && this._hWahlAuf.id === f.id);
+      const text = statusText(st, s.spaeter || "", s.eigen || "");
+      return `<button type="button" class="kat-knopf st-knopf st-${esc(st)}" data-aktion="h-wahl-auf" data-id="${esc(f.id)}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" data-eigen="${esc(s.eigen || "")}" `
+        + `aria-expanded="${auf}" title="Stand ändern" aria-label="Stand von „${esc(f.titel)}“: ${esc(text)}"><span>${esc(text)}</span><ha-icon icon="mdi:chevron-${auf ? "up" : "down"}"></ha-icon></button>`;
+    }
+
+    _hWahlHtml(id) {
+      const w = this._hWahlAuf;
+      return `<div class="suche-box" data-anker="h-wahl:${esc(id)}"><div class="such"><input type="search" data-h-suche="${esc(id)}" maxlength="60" value="${esc(w.text)}" placeholder="Suchen oder neu …" aria-label="Stand suchen oder eigene Antwort eingeben" autocomplete="off"></div>`
+        + `<div class="zu-liste" data-h-liste="${esc(id)}">${statusWahl(w.st, w.spaeter, this._eigeneAntworten(), w.eigen, w.text)}</div>`
+        + `<div class="zu-hinweis">Eigene Antwort: oben eintippen, dann „… als eigene Antwort anlegen“ antippen.</div></div>`;
     }
 
     /** Dienst befund_beantworten mit Antwort (ok, status, spaeter, text, vorher) – null bei einem Fehler. */
@@ -3816,7 +3854,7 @@
       if (notiz !== undefined) this._entwuerfe.delete(id);
       if (Array.isArray(r.eigene_antworten)) this._eigene = r.eigene_antworten;
       this._hSpaeterAuf = null;
-      this._hEigenAuf = null;
+      this._hWahlAuf = null;
       PebsVerbund.vergessen(); // die Zentrale schließt Aufgaben und Claude-Fragen aus dem Befund
       const v = zurueck || r.vorher || { status: "offen", spaeter: "" };
       const z = { id, status: v.status === "spaeter" && v.spaeter ? "spaeter" : v.status || "offen", spaeter: v.status === "spaeter" ? v.spaeter || "" : "" };
@@ -3826,32 +3864,59 @@
       this._zeichnen();
     }
 
-    // Auswahl am Befund geändert; „später …“ fragt erst nach dem Tag
-    async _hStatusWahl(el) {
-      const id = el.dataset.hinweis;
-      const vorher = el.dataset.vorher || "offen";
-      const neu = el.value;
-      el.blur();
-      const zurueck = { status: vorher, spaeter: el.dataset.spaeter || "" };
+    // Zeile in der Auswahl „Stand“ angetippt; „später …“ fragt erst nach dem Tag
+    async _hStatusWahl(neu, text = "") {
+      const w = this._hWahlAuf;
+      if (!w) return;
+      const id = w.id;
+      const zurueck = { status: w.st, spaeter: w.spaeter || "" };
+      this._hWahlAuf = null;
       if (neu === "spaeter") {
-        el.value = vorher;
         this._hSpaeterAuf = { id, vorher: zurueck };
         this._zeichnen();
         PebsPosition.zeigen(this.shadowRoot.querySelector(`[data-anker="h-spaeter:${CSS.escape(id)}"]`), { ganz: true });
         return;
       }
       if (neu === EIGEN_NEU) {
-        el.value = vorher;
-        this._hEigenAuf = { id, vorher: zurueck };
-        this._zeichnen();
-        const feld = this.shadowRoot.querySelector(`input[data-h-eigen="${CSS.escape(id)}"]`);
-        PebsPosition.zeigen(this.shadowRoot.querySelector(`[data-anker="h-eigen:${CSS.escape(id)}"]`), { ganz: true });
-        if (feld) feld.focus();
-        return;
+        if (!text.trim()) return this._zeichnen();
+        return this._hAntwort(id, "eigen", "", zurueck, text.trim());
       }
-      if (neu.startsWith(EIGEN)) return this._hAntwort(id, "eigen", "", zurueck, neu.slice(EIGEN.length));
-      if (neu === vorher) return;
+      if (neu.startsWith(EIGEN)) {
+        if (neu.slice(EIGEN.length) === w.eigen) return this._zeichnen();
+        return this._hAntwort(id, "eigen", "", zurueck, neu.slice(EIGEN.length));
+      }
+      if (neu === w.st && !w.eigen) return this._zeichnen();
       await this._hAntwort(id, neu, "", zurueck);
+    }
+
+    // Suchfeld der Auswahl „Stand“: die Liste wird ohne Neuzeichnen gefiltert, Enter nimmt den einzigen Treffer
+    _hWahlAnbinden(root) {
+      root.querySelectorAll("input[data-h-suche]").forEach((feld) => {
+        const liste = feld.closest(".suche-box").querySelector(".zu-liste");
+        feld.addEventListener("input", () => {
+          const w = this._hWahlAuf;
+          if (!w) return;
+          w.text = feld.value;
+          liste.innerHTML = statusWahl(w.st, w.spaeter, this._eigeneAntworten(), w.eigen, w.text);
+        });
+        feld.addEventListener("keydown", (ev) => {
+          if (ev.key !== "Enter") return;
+          ev.preventDefault();
+          const z = liste.querySelectorAll("button.zu-treffer");
+          const neu = liste.querySelector(`button[data-wert="${EIGEN_NEU}"]`);
+          const ziel = z.length === 1 ? z[0] : neu && z.length ? neu : null;
+          if (ziel) this._hStatusWahl(ziel.dataset.wert, ziel.dataset.text || "");
+        });
+      });
+      root.querySelectorAll(".zu-liste[data-h-liste]").forEach((liste) => {
+        liste.addEventListener("click", (ev) => {
+          const z = ev.target.closest && ev.target.closest("button.zu-treffer");
+          if (!z) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          this._hStatusWahl(z.dataset.wert, z.dataset.text || "");
+        });
+      });
     }
 
     async _hAktion(el, aktion) {
@@ -3866,15 +3931,13 @@
         if (!tag || tag < tagPlus(1)) return this._hMeldung("Bitte einen Tag ab morgen wählen.");
         return this._hAntwort(id, "spaeter", tag, spaeterVorher);
       }
-      if (aktion === "h-eigen-ok") {
-        const feld = this.shadowRoot.querySelector(`input[data-h-eigen="${CSS.escape(id)}"]`);
-        const text = ((feld && feld.value) || "").trim();
-        if (!text) return this._hMeldung("Bitte die eigene Antwort eintippen.");
-        return this._hAntwort(id, "eigen", "", this._hEigenAuf && this._hEigenAuf.vorher, text);
-      }
-      if (aktion === "h-eigen-weg") {
-        this._hEigenAuf = null;
-        return this._zeichnen();
+      if (aktion === "h-wahl-auf") {
+        const auf = !(this._hWahlAuf && this._hWahlAuf.id === id);
+        this._hWahlAuf = auf ? { id, text: "", st: el.dataset.vorher || "offen", spaeter: el.dataset.spaeter || "", eigen: el.dataset.eigen || "" } : null;
+        this._hSpaeterAuf = null;
+        this._zeichnen();
+        if (auf) PebsPosition.zeigen(this.shadowRoot.querySelector(`[data-anker="h-wahl:${CSS.escape(id)}"]`), { ganz: true });
+        return;
       }
       if (aktion === "h-spaeter-weg") {
         this._hSpaeterAuf = null;
@@ -4817,9 +4880,7 @@
         sel.addEventListener("change", () => { (this._rfEntwurf[sel.dataset.rfWann] ||= {}).wann = sel.value; });
       });
       // Befunde abhaken (ab 1.24.0): Stand wählen
-      root.querySelectorAll("select.st-wahl[data-hinweis]").forEach((sel) => {
-        sel.addEventListener("change", () => this._hStatusWahl(sel));
-      });
+      this._hWahlAnbinden(root);
       root.querySelectorAll("details[data-k]").forEach((d) => {
         d.addEventListener("toggle", () => {
           this._offen.set(d.dataset.k, d.open);
@@ -5003,7 +5064,7 @@
     });
   }
   globalThis.hausanalyseKarte = {
-    ordnen, miniMarkdown, esc, RANG, wertungVon, symbolHtml, datumKurz, seitText, wissenHtml, statusWahl, verlaufGruppen, zeitraumText, antwortText, zahlDe, stufe, messtempHilfe, ausblendenFrage,
+    ordnen, miniMarkdown, esc, RANG, wertungVon, symbolHtml, datumKurz, seitText, wissenHtml, statusWahl, statusText, verlaufGruppen, zeitraumText, antwortText, zahlDe, stufe, messtempHilfe, ausblendenFrage,
     bezugKey, befundBereich, istNeu, wannOptionen, zeitText, copPunkte, copTage, HausanalyseKarte,
     befundStand, antwortWort, statusWahl, tagText,
   };
