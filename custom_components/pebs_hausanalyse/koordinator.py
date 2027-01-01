@@ -47,6 +47,7 @@ from .const import (
 from .nach_start import async_call_later, async_track_time_interval
 
 _LOGGER = logging.getLogger(__name__)
+BEDEUTUNG_EREIGNIS = "pebs_antwort_bedeutung"  # ab 1.33.0, gleich in allen peBs-Integrationen mit lernen.py
 
 
 class Hausanalyse:
@@ -114,6 +115,7 @@ class Hausanalyse:
         ereignis = getattr(er, "EVENT_ENTITY_REGISTRY_UPDATED", None)
         if ereignis:
             self._abmelden.append(self.hass.bus.async_listen(ereignis, self._registry_geaendert))
+        self._abmelden.append(self.hass.bus.async_listen(BEDEUTUNG_EREIGNIS, self._bedeutung_von_anderen))
         self._fuehler_abo()
         self._abmelden.append(
             async_track_time_change(self.hass, self._stuendlich, minute=ANALYSE_MINUTE, second=0)
@@ -578,7 +580,18 @@ class Hausanalyse:
         """Eigene Antworten des Nutzers (ab 1.28.0) für Karte und Assistent: [{text, bedeutung, name}]."""
         return hinweise.eigene_liste(self.zustand.get("eigene_antworten"))
 
-    async def async_antwort_bedeutung(self, text: str, bedeutung: str) -> dict[str, Any]:
+    async def _bedeutung_von_anderen(self, ereignis: Any) -> None:
+        """Ab 1.33.0: In einer anderen peBs-Integration hast du gesagt, was eine eigene Antwort bedeutet – gilt auch hier."""
+        d = ereignis.data
+        text = hinweise.eigen_sauber(d.get("text"))
+        if d.get("von") == DOMAIN or not text or d.get("bedeutung") not in hinweise.BEDEUTUNGEN:
+            return
+        eigene = dict(self.zustand.get("eigene_antworten") or {})
+        hinweise.eigen_merken(eigene, text, dt_util.now().isoformat())
+        self.zustand["eigene_antworten"] = eigene
+        await self.async_antwort_bedeutung(text, d["bedeutung"], melden=False)
+
+    async def async_antwort_bedeutung(self, text: str, bedeutung: str, melden: bool = True) -> dict[str, Any]:
         """Was eine eigene Antwort bedeutet (aus „Zu entscheiden“ im peBs Assistenten oder der Karte): gilt ab sofort für
         alle Befunde, die so beantwortet sind, und für jede spätere Wahl dieser Antwort."""
         if bedeutung not in hinweise.BEDEUTUNGEN:
@@ -596,6 +609,8 @@ class Hausanalyse:
             await self.async_beantworten(bid, "eigen", eigen=e["text"])
         if not betroffen:
             async_dispatcher_send(self.hass, SIGNAL_NEU)
+        if melden:  # ab 1.33.0: die anderen peBs-Integrationen fragen danach nicht noch einmal
+            self.hass.bus.async_fire(BEDEUTUNG_EREIGNIS, {"text": e["text"], "bedeutung": bedeutung, "von": DOMAIN})
         return {"ok": True, "text": f"„{e['text']}“ bedeutet jetzt „{hinweise.STATUS_TEXT.get(bedeutung, bedeutung)}“"
                                     + (f" – {len(betroffen)} Befund{'e' if len(betroffen) != 1 else ''} angepasst." if betroffen else ".")}
 

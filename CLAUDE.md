@@ -575,3 +575,10 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   hinweis, warnung, alarm; Reihenfolge `RANG` (Störung, Warnung, Verbesserung). Die Menü-Zahl bei „Haus“ zählt
   unverändert nur warnung/alarm – `ZAEHLT` im Assistenten ist davon unabhängig.
 - Karte: `imBerater` in `_befundHtml` gilt für dieselben drei Stufen (auch `stufe_vorher`).
+
+## Bedeutung eigener Antworten gilt überall (ab 1.33.0)
+
+- Wunsch des Nutzers (1.1.2027): Lernen und Nachfragen in allen peBs-Integrationen mit „Stand“/„Zustand“. Die anderen acht
+  haben dafür `lernen.py`; die Hausanalyse behält ihr eigenes Wissen (`analyse/hinweise.py`).
+- Ereignis `pebs_antwort_bedeutung` {text, bedeutung, von}: `async_antwort_bedeutung` sendet es, `_bedeutung_von_anderen`
+  übernimmt die der anderen (ohne wieder zu senden) – dieselbe Frage kommt nur einmal. Test in `tests/test_ha.py`.

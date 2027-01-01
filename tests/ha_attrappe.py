@@ -179,11 +179,15 @@ class Event:
 class Bus:
     def __init__(self) -> None:
         self.hoerer: list[tuple[str, Callable[..., Any]]] = []
+        self.gesendet: list[tuple[str, dict[str, Any]]] = []
 
     def async_listen(self, ereignis: str, funktion: Callable[..., Any]) -> Callable[[], None]:
         eintrag = (ereignis, funktion)
         self.hoerer.append(eintrag)
         return lambda: self.hoerer.remove(eintrag) if eintrag in self.hoerer else None
+
+    def async_fire(self, ereignis: str, daten: dict[str, Any] | None = None) -> None:
+        self.gesendet.append((ereignis, daten or {}))
 
 
 ZUSTANDS_HOERER: list[tuple[list[str], Callable[..., Any]]] = []

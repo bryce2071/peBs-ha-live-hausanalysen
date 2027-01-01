@@ -410,6 +410,17 @@ async def test_ablauf_mit_messung(monkeypatch):
     assert [e["titel"] for e in gruppe["eintraege"]] == ["Was bedeutet deine Antwort „Blubb“?"]
     r = await a.async_assistent_entscheiden("antworten", gruppe["eintraege"][0]["id"], "hat_sich_erledigt", {})
     assert r["ok"] and a.zustand["antworten"][bid]["status"] == "hat_sich_erledigt"
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    # ab 1.33.0: die Bedeutung geht an die anderen peBs-Integrationen, und deren Antworten gelten hier
+    assert a.hass.bus.gesendet[-1] == ("pebs_antwort_bedeutung", {"text": "Blubb", "bedeutung": "hat_sich_erledigt",
+                                                                 "von": "pebs_hausanalyse"})
+    n = len(a.hass.bus.gesendet)
+    await a._bedeutung_von_anderen(SimpleNamespace(data={"text": "blubb", "bedeutung": "erledigt", "von": "pebs_probe"}))
+    await a._bedeutung_von_anderen(SimpleNamespace(data={"text": "Grüne Mappe", "bedeutung": "wartet", "von": "pebs_probe"}))
+    assert a.zustand["antworten"][bid]["status"] == "erledigt" and len(a.hass.bus.gesendet) == n
+    assert any(e["text"] == "Grüne Mappe" and e["bedeutung"] == "wartet" for e in a.eigene_antworten())
+    await a.async_antwort_bedeutung("Blubb", "hat_sich_erledigt", melden=False)
     assert not next(g for g in a.assistent_offen()["gruppen"] if g["key"] == "antworten")["eintraege"]
     await a.async_beantworten(bid, "zuruecksetzen")
     assert "heizung.komfort_an_climate.h3" not in a.zustand["antworten"]
