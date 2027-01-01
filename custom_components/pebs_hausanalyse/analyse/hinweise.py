@@ -111,28 +111,48 @@ def eigen_merken(eigene: dict[str, Any], text: str, zeit: str) -> dict[str, Any]
     return e
 
 
-def wissen_merken(wissen: list[dict[str, Any]], befund_id: str, befund: dict[str, Any], notiz: str, eigen: str, zeit: str) -> None:
-    """„Stimmt nicht“ festhalten: welcher Befund, mit welchem Text, und was der Nutzer dazu geschrieben hat."""
-    wissen.append({"befund": befund_id, "zeit": zeit, "titel": str(befund.get("titel") or "")[:200],
+def merkbar(antwort: dict[str, Any] | None) -> bool:
+    """Ab 1.30.0 wird jede Antwort mit Notiz gemerkt, „stimmt nicht“ auch ohne."""
+    a = antwort or {}
+    return a.get("status") == "falsch" or bool(str(a.get("notiz") or "").strip())
+
+
+def wissen_merken(wissen: list[dict[str, Any]], befund_id: str, befund: dict[str, Any], notiz: str, eigen: str, zeit: str,
+                  status: str = "falsch") -> None:
+    """Antwort festhalten: welcher Befund, mit welchem Text, welcher Stand, und was der Nutzer dazu geschrieben hat."""
+    wissen.append({"befund": befund_id, "zeit": zeit, "status": status, "titel": str(befund.get("titel") or "")[:200],
                    "text": str(befund.get("text") or "")[:400], "notiz": str(notiz or "")[:1000], "eigen": eigen_sauber(eigen)})
     del wissen[:-WISSEN_HOECHSTENS]
 
 
-def wissen_zurueck(wissen: list[dict[str, Any]], befund_id: str) -> None:
-    """Die letzte Notiz zu diesem Befund zurücknehmen („Rückgängig“, anderer Stand gewählt)."""
+def wissen_zurueck(wissen: list[dict[str, Any]], befund_id: str, zeit: str = "") -> None:
+    """Den Eintrag zur bisherigen Antwort zurücknehmen („Rückgängig“, anderer Stand, neue Notiz) – mit ``zeit`` nur den
+    Eintrag genau dieser Antwort (ältere Antworten auf denselben Befund bleiben)."""
     for i in range(len(wissen) - 1, -1, -1):
         if wissen[i].get("befund") == befund_id:
-            del wissen[i]
+            if not zeit or wissen[i].get("zeit") == zeit:
+                del wissen[i]
             return
 
 
-def wissen_zu(wissen: Any, befund_id: str) -> dict[str, Any] | None:
-    """Was zu diesem Befund schon als falsch gemeldet wurde: {anzahl, zuletzt, notiz} – None, wenn nichts."""
+def wissen_zu(wissen: Any, befund_id: str, ohne_zeit: str = "") -> dict[str, Any] | None:
+    """Was der Nutzer zu diesem Befund schon geantwortet hat – None, wenn nichts.
+
+    {anzahl, zuletzt, notiz}: wie oft als falsch gemeldet („stimmt nicht“, Einträge bis 1.28 ohne status zählen dazu);
+    ``antworten``: die letzten drei anderen Antworten mit Notiz [{zeit, status, name, notiz}] – ohne die gerade gültige
+    (``ohne_zeit``), die steht schon am Befund."""
     treffer = [w for w in (wissen or []) if isinstance(w, dict) and w.get("befund") == befund_id]
-    if not treffer:
+    falsch = [w for w in treffer if (w.get("status") or "falsch") == "falsch"]
+    andere = [w for w in treffer if (w.get("status") or "falsch") != "falsch" and w.get("notiz") and w.get("zeit") != ohne_zeit]
+    if not falsch and not andere:
         return None
-    letzter = treffer[-1]
-    return {"anzahl": len(treffer), "zuletzt": letzter.get("zeit") or "", "notiz": letzter.get("notiz") or letzter.get("eigen") or ""}
+    aus: dict[str, Any] = {"anzahl": len(falsch), "zuletzt": "", "notiz": ""}
+    if falsch:
+        aus.update(zuletzt=falsch[-1].get("zeit") or "", notiz=falsch[-1].get("notiz") or falsch[-1].get("eigen") or "")
+    if andere:
+        aus["antworten"] = [{"zeit": w.get("zeit") or "", "status": w.get("status"), "name": STATUS_TEXT.get(w.get("status"), w.get("status")),
+                             "notiz": w.get("notiz")} for w in andere[-3:]]
+    return aus
 
 
 def _d(iso: Any) -> date | None:

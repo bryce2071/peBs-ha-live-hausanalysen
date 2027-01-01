@@ -232,6 +232,11 @@ die Frage, die Analyse und die Werte, die sie dafür liest.
 
 MIT
 
+## Neu in 1.30
+
+- Jede Notiz zu einem Befund wird gemerkt und steht dabei, wenn der Befund wiederkommt.
+- Befunde „nur zur Kenntnis“ tragen ein kleines blaues „i“ am Symbol.
+
 ## Neu in 1.28
 
 - Grüner oder roter Punkt am Symbol jedes Befunds: gute Nachricht bzw. kostet/stört; ohne Punkt = nur zur Kenntnis.

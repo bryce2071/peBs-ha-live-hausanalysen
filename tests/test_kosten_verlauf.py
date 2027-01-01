@@ -323,6 +323,15 @@ def test_stimmt_nicht_wird_wissen():
     assert b["stufe"] == "info" and b["wertung"] == "neutral" and b["wissen"]["zurueckgestuft"] is True
     hs.wissen_zurueck(wissen, ziel["id"])
     assert hs.wissen_zu(wissen, ziel["id"])["anzahl"] == 1
+    # ab 1.30.0: andere Antworten mit Notiz stehen daneben, zählen aber nicht als „falsch“
+    hs.wissen_merken(wissen, ziel["id"], ziel, "ist Absicht", "", "2027-01-02T08:00:00", "hat_sich_erledigt")
+    w = hs.wissen_zu(wissen, ziel["id"])
+    assert w["anzahl"] == 1 and w["antworten"] == [{"zeit": "2027-01-02T08:00:00", "status": "hat_sich_erledigt", "name": "nichts zu tun", "notiz": "ist Absicht"}]
+    assert "antworten" not in hs.wissen_zu(wissen, ziel["id"], "2027-01-02T08:00:00")
+    hs.wissen_zurueck(wissen, ziel["id"], "falsche Zeit")
+    assert len(wissen) == 2
+    hs.wissen_zurueck(wissen, ziel["id"], "2027-01-02T08:00:00")
+    assert len(wissen) == 1 and hs.merkbar({"notiz": "x"}) and hs.merkbar({"status": "falsch"}) and not hs.merkbar({"status": "erledigt"})
     # „stimmt nicht“ gilt, solange der Befund besteht – ist er weg, fällt die Antwort weg
     D = hausdaten.bauen()
     D.meta["antworten"] = {ziel["id"]: {"status": "falsch", "zeit": JETZT.isoformat()}, "pv.weg": {"status": "falsch"}}

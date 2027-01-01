@@ -631,8 +631,9 @@ class Rueckfragen:
         verlauf = befund_verlauf.abfragen(self.a.befund_verlauf, jetzt, 30)
         wissen = list(self.a.zustand.get("wissen") or [])[-15:]
         if wissen:  # ab 1.28.0: was der Nutzer als falsch gemeldet hat – beim Antworten berücksichtigen
-            antwort["wissen"] = {"hinweis": "Diese Befunde hat der Nutzer als falsch gemeldet („stimmt nicht“), notiz = was wirklich "
-                                            "war. Bei ähnlichen Befunden berücksichtigen und nicht dasselbe noch einmal behaupten.",
+            antwort["wissen"] = {"hinweis": "Was der Nutzer auf Befunde geantwortet hat (status, notiz = sein Grund). status falsch = die "
+                                            "Meldung stimmte nicht, notiz = was wirklich war. Bei ähnlichen Befunden berücksichtigen und "
+                                            "nicht dasselbe noch einmal behaupten oder empfehlen, was er schon abgelehnt hat.",
                                  "eintraege": wissen}
         for a in faellig[:maximal]:
             antwort["auftraege"].append(rueckfragen.frage_kontext(a, erg, self.a.alle_befunde, verlauf, self.liste))

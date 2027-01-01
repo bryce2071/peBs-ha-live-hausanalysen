@@ -112,7 +112,7 @@ def _wissen_anwenden(D: Daten, ergebnisse: list[Bereich]) -> None:
         return
     for b in ergebnisse:
         for x in b.befunde:
-            w = hinweise.wissen_zu(wissen, x.id)
+            w = hinweise.wissen_zu(wissen, x.id, str(hinweise.neu_lesen((D.meta.get("antworten") or {}).get(x.id)).get("zeit") or ""))
             if not w:
                 continue
             x.wissen = w

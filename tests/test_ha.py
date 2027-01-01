@@ -388,12 +388,24 @@ async def test_ablauf_mit_messung(monkeypatch):
     assert r["status"] == "falsch" and a.zustand["wissen"][-1]["notiz"] == "war gar nicht an"
     assert a._befund(bid)["wissen"]["anzahl"] == 1 and a._befund(bid).get("seit")
     await a.async_beantworten(bid, "offen")
-    assert a.zustand["wissen"] == []  # zurückgenommen: wieder vergessen
+    # zurückgenommen: nicht mehr „falsch“ – die Notiz bleibt am wieder offenen Befund und damit gemerkt (ab 1.30.0)
+    assert [w["status"] for w in a.zustand["wissen"]] == ["offen"]
     r = await a.async_beantworten(bid, "eigen", eigen="Hey, das war gar nicht so")
     assert r["status"] == "falsch" and "verstanden als „stimmt nicht“" in r["text"] and len(a.zustand["wissen"]) == 1
     assert r["eigene_antworten"][0]["bedeutung"] == "falsch" and a.zustand["antworten"][bid]["eigen"] == "Hey, das war gar nicht so"
     r = await a.async_beantworten(bid, "eigen", eigen="Blubb")
-    assert r["status"] == "zu_klaeren" and "kenne ich noch nicht" in r["text"] and a.zustand["wissen"] == []
+    assert r["status"] == "zu_klaeren" and "kenne ich noch nicht" in r["text"]
+    assert [w["status"] for w in a.zustand["wissen"]] == ["zu_klaeren"]
+    # ab 1.30.0: jede Notiz wird gemerkt – zur gültigen Antwort genau ein Eintrag, frühere Antworten bleiben
+    await a.async_beantworten(bid, "hat_sich_erledigt", "Ventil ist mit Absicht offen")
+    assert [(w["status"], w["notiz"]) for w in a.zustand["wissen"]] == [("hat_sich_erledigt", "Ventil ist mit Absicht offen")]
+    assert not a._befund(bid).get("wissen")  # die gültige Antwort steht schon am Befund
+    await a.async_beantworten(bid, "notiz", "Ventil bleibt offen")
+    assert [w["notiz"] for w in a.zustand["wissen"]] == ["Ventil bleibt offen"]
+    a.zustand["antworten"].pop(bid)  # so, als wäre der Befund weg gewesen und käme wieder
+    await a.async_analysieren("Test", voll=False)
+    assert a._befund(bid)["wissen"]["antworten"][0]["name"] == "nichts zu tun" and a._befund(bid)["wissen"]["anzahl"] == 0
+    r = await a.async_beantworten(bid, "eigen", eigen="Blubb")
     gruppe = next(g for g in a.assistent_offen()["gruppen"] if g["key"] == "antworten")
     assert [e["titel"] for e in gruppe["eintraege"]] == ["Was bedeutet deine Antwort „Blubb“?"]
     r = await a.async_assistent_entscheiden("antworten", gruppe["eintraege"][0]["id"], "hat_sich_erledigt", {})

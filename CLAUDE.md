@@ -532,3 +532,18 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   und Titel – vorher nur bei Warnung/Störung hinter dem Titel. Assistent: `assistent.STUFE_NAME` mit denselben
   Wörtern, als „<Stufe>: “ vor dem Titel des Eintrags (nicht mehr in der Unterzeile).
 - Noch offen (er entscheidet nach dem Ansehen): ob auch „Verbesserung“ und „Info“ in den Assistenten sollen.
+
+## Jede Notiz wird gemerkt, „i“ für neutral (ab 1.30.0)
+
+- Wunsch des Nutzers (1.1.2027): Das Notizfeld soll nicht nur bei „stimmt nicht“ gemerkt werden, sondern immer – „sodass
+  man aus den Antworten lernt“. Und: „nur zur Kenntnis“ nicht ohne Punkt, sondern mit einem schrägen „i“.
+- `hinweise.merkbar(antwort)`: Stand `falsch` oder eine Notiz. `koordinator.async_beantworten` hält dann einen Eintrag
+  in `zustand["wissen"]` mit `status` fest (Einträge von 1.28/1.29 ohne `status` gelten als `falsch`). Der Eintrag
+  gehört zur gültigen Antwort (gleiche `zeit`): Ändert sich Stand oder Notiz, wird er ersetzt (`wissen_zurueck` mit
+  `zeit`); fällt eine Antwort weg, weil der Befund weg ist, bleibt er – so sammeln sich frühere Antworten.
+- `hinweise.wissen_zu(wissen, befund, ohne_zeit)`: `anzahl`/`zuletzt`/`notiz` nur aus `falsch` (nur das stuft zurück),
+  dazu `antworten` = die letzten drei anderen mit Notiz, ohne die gerade gültige. Karte: `wissenHtml` („Früher dazu
+  geantwortet: …“). Claude: `wissen` in `offene_auftraege` mit `status` je Eintrag.
+- Grenze, so auch in der Hilfe gesagt: Die Integration versteht den Text nicht – sie zeigt ihn wieder und gibt ihn an
+  Claude weiter. Schlüsse aus dem Text zieht nur Claude bei einer Rückfrage.
+- Karte: `symbolHtml` zeichnet für neutral `.w-punkt.w-i` (blaues, kursives „i“) – jede Zeile hat eine Kennzeichnung.

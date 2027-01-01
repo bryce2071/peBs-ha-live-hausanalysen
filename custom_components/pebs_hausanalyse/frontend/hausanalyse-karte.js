@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.29.0";
+  const VERSION = "1.30.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -161,7 +161,7 @@
   const VERLAUF_TAGE = [14, 30, 90, 400];
   // ab 1.28.0: gute und schlechte Nachrichten (Punkt am Symbol) und das Datum vor dem Titel
   const WERTUNG_FARBE = { gut: "var(--success-color, #43a047)", schlecht: "var(--error-color, #db4437)" };
-  const WERTUNG_TEXT = { gut: "Gute Nachricht", schlecht: "Kostet Geld, stört oder verfälscht die Auswertung" };
+  const WERTUNG_TEXT = { gut: "Gute Nachricht", schlecht: "Kostet Geld, stört oder verfälscht die Auswertung", neutral: "Nur zur Kenntnis" };
   /** „gut“, „schlecht“ oder „neutral“: vom Server (ab 1.28.0), sonst – ältere Einträge im Verlauf – nach der Stufe. */
   const wertungVon = (f) => {
     if (f && (f.wertung === "gut" || f.wertung === "schlecht" || f.wertung === "neutral")) return f.wertung;
@@ -171,9 +171,10 @@
   /** Symbol eines Befunds, bei guter/schlechter Nachricht mit grünem bzw. rotem Punkt unten rechts. */
   const symbolHtml = (f, farbe) => {
     const w = wertungVon(f);
-    return `<span class="sym${w !== "neutral" ? ` w-${w}` : ""}"${WERTUNG_TEXT[w] ? ` title="${WERTUNG_TEXT[w]}"` : ""}>`
+    return `<span class="sym w-${w}" title="${WERTUNG_TEXT[w]}">`
       + `<ha-icon icon="${esc(f.symbol || "mdi:information-outline")}" style="color:${farbe}"></ha-icon>`
-      + (WERTUNG_FARBE[w] ? `<span class="w-punkt" style="background:${WERTUNG_FARBE[w]}" role="img" aria-label="${WERTUNG_TEXT[w]}"></span>` : "")
+      + (WERTUNG_FARBE[w] ? `<span class="w-punkt" style="background:${WERTUNG_FARBE[w]}" role="img" aria-label="${WERTUNG_TEXT[w]}"></span>`
+        : `<span class="w-punkt w-i" role="img" aria-label="${WERTUNG_TEXT[w]}">i</span>`) // ab 1.30.0: „i“ statt ohne Punkt
       + `</span>`;
   };
   /** Datum für die Titelzeile: „28.12.“, in einem anderen Jahr „28.12.26“. */
@@ -189,10 +190,14 @@
   /** Ab 1.28.0: Diesen Befund hast du schon als falsch gemeldet („stimmt nicht“) – steht beim nächsten Mal dabei. */
   const wissenHtml = (f) => {
     const w = f && f.wissen;
-    if (!w || !w.anzahl) return "";
-    return `<p class="wissen"><ha-icon icon="mdi:school-outline"></ha-icon><span><b>Vorsicht:</b> Diese Meldung hast du schon ${w.anzahl === 1 ? "einmal" : `${w.anzahl}-mal`} als falsch gemeldet`
+    const frueher = (w && w.antworten) || [];
+    if (!w || (!w.anzahl && !frueher.length)) return "";
+    const falsch = w.anzahl ? `<b>Vorsicht:</b> Diese Meldung hast du schon ${w.anzahl === 1 ? "einmal" : `${w.anzahl}-mal`} als falsch gemeldet`
       + `${datum(w.zuletzt) ? ` (zuletzt ${tagKurz(datum(w.zuletzt))})` : ""}${w.notiz ? ` – damals: „${esc(w.notiz)}“` : ""}.`
-      + `${w.zurueckgestuft ? " Sie steht deshalb nur noch als Info da." : ""}</span></p>`;
+      + `${w.zurueckgestuft ? " Sie steht deshalb nur noch als Info da." : ""}` : "";
+    // ab 1.30.0: auch was du früher mit Notiz geantwortet hast
+    const alt = frueher.length ? `${falsch ? " " : ""}<b>Früher dazu geantwortet:</b> ` + frueher.map((a) => `${datum(a.zeit) ? `${datumKurz(a.zeit)} ` : ""}${esc(a.name || a.status || "")} – „${esc(a.notiz)}“`).join("; ") + "." : "";
+    return `<p class="wissen"><ha-icon icon="mdi:school-outline"></ha-icon><span>${falsch}${alt}</span></p>`;
   };
   /** „Festgestellt seit … · dieser Stand seit …“ – leer ohne Datum (Server vor 1.28.0). */
   const seitText = (f) => {
@@ -506,6 +511,8 @@
     details.befund > summary .sym { position: relative; flex: none; display: inline-flex; }
     details.befund > summary .w-punkt { position: absolute; right: -4px; bottom: -3px; width: 9px; height: 9px; border-radius: 50%;
       border: 2px solid var(--card-background-color, #fff); }
+    details.befund > summary .w-punkt.w-i { width: 11px; height: 11px; right: -5px; bottom: -4px; background: var(--info-color, #039be5); color: #fff;
+      font: italic 700 9px/11px Georgia, "Times New Roman", serif; text-align: center; }
     details.befund > summary .euro.w-gut { color: var(--success-color, #43a047); font-weight: 600; }
     details.befund > summary .euro.w-schlecht { color: var(--error-color, #db4437); }
     details.befund > summary .seit { flex: none; font-size: 0.8em; color: var(--secondary-text-color); white-space: nowrap; padding-top: 2px;
@@ -3353,12 +3360,14 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>Jede Notiz wird gemerkt (neu in 1.30):</b> Nicht nur bei „stimmt nicht“: Was du im Feld unter „Stand“ als Grund oder Notiz schreibst, hält die Hausanalyse bei jedem Stand dauerhaft fest (die letzten 300 Antworten, mit Befund, Stand und Datum). Kommt derselbe Befund später wieder, steht blau hinterlegt dabei „Früher dazu geantwortet: 20.12. nichts zu tun – ‚…‘“. Claude bekommt die gemerkten Antworten bei jeder Rückfrage mit und soll nichts noch einmal empfehlen, was du schon abgelehnt oder erklärt hast. Ehrlich dazu: Die Hausanalyse selbst liest den Text nicht wie ein Mensch – sie zeigt ihn wieder an und gibt ihn an Claude weiter; von selbst zurückgestuft wird ein Befund nur nach zweimal „stimmt nicht“. Änderst du die Notiz oder den Stand, gilt die neue Antwort.",
+        "<b>„i“ für nur zur Kenntnis (neu in 1.30):</b> Befunde, die weder gut noch schlecht sind, haben am Symbol jetzt ein kleines blaues, schräges „i“ statt gar keinem Punkt – so trägt jede Zeile eine Kennzeichnung: grün, rot oder „i“.",
         "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>„Stimmt nicht“ – die Hausanalyse lernt dazu (neu in 1.28):</b> War eine Meldung falsch (das Fenster war gar nicht offen, der Wert war ein Messfehler), wähle unter „Stand“ <b>stimmt nicht – die Meldung war falsch</b> und schreib ins Feld darunter, was wirklich war. Der Befund ist damit abgeschlossen, solange er besteht. Die Hausanalyse merkt sich den Fall dauerhaft (die letzten 300): Kommt dieselbe Meldung wieder, steht blau hinterlegt dabei „Vorsicht: schon einmal als falsch gemeldet – damals: …“; nach zwei Meldungen wird eine Verbesserung nur noch als neutrale Info gezeigt (Warnungen und Störungen bleiben, was sie sind). Claude bekommt die gemerkten Fälle bei jeder Rückfrage mit. Nimmst du „stimmt nicht“ zurück (Rückgängig, anderer Stand), ist der Fall wieder vergessen. Im Persönlichen Assistenten gibt es denselben Stand unter „Anders beantworten …“.",
         "<b>Eigene Antworten (neu in 1.28):</b> Unter „Stand“ kannst du ganz unten <b>eigene Antwort eintippen …</b> wählen und in deinen Worten antworten (höchstens 60 Zeichen). Die Hausanalyse liest heraus, was gemeint ist – „war gar nicht so“ = stimmt nicht, „Handwerker bestellt“ = wartet auf Antwort, „passt so“ = nichts zu tun, „getauscht“ = erledigt – und zeigt dir das sofort an („… verstanden als …“). Jede eigene Antwort steht danach in allen Auswahlen mit ihrer Bedeutung dahinter (die letzten 40). <b>Versteht sie eine Antwort nicht</b>, steht der Befund auf „zu klären“, und im Persönlichen Assistenten fragt „Zu tun“ › „Zu entscheiden“ › „Hausanalyse: neue Antworten“ einmal, was sie bedeutet – das gilt dann für alle Befunde mit dieser Antwort und ändert sich dort auch wieder.",
         "<b>Aufgeklappter Befund klar gegliedert (neu in 1.28):</b> Ein offener Befund hat einen Rahmen, damit du siehst, wo der nächste beginnt. Innen trennen Linien drei Teile: oben die <b>Information</b> (Text, Kosten, Warum, Tipp, dazu Kopieren, Teilen, Als Aufgabe), dann <b>Deine Entscheidung</b> (Stand und das Notizfeld gehören zusammen: Die Notiz ist der Grund zu deinem Stand – sie steht am Befund und im Verlauf, Claude bekommt sie bei jeder Rückfrage mit, und bei „stimmt nicht“ merkt sich die Hausanalyse sie als das, was wirklich war), zuletzt <b>Frage an Claude</b>.",
         "<b>Fensterkontakte genauer gelesen (neu in 1.28):</b> „Seit wann“ ein Fenster offen oder ein Kontakt nicht erreichbar ist, kommt jetzt aus dem Verlauf der letzten 36 Tage – vorher stand dort nach jedem Neustart von Home Assistant die Uhrzeit des Neustarts („mindestens“ heißt: schon länger, als der Verlauf reicht). Wechselte ein Kontakt beim letzten Schalten binnen Sekunden mehrmals zwischen offen und zu und blieb auf „offen“ stehen, heißt der Befund <b>„… meldet ‚offen‘ – vermutlich ist es zu“</b> und rechnet keine Lüftungskosten: So sieht ein geschlossenes Fenster aus, dessen Magnet an der Schaltgrenze sitzt.",
-        "<b>Gute und schlechte Nachrichten (neu in 1.28):</b> Am Symbol jedes Befunds sitzt unten rechts ein kleiner Punkt. <b>Grün</b> = gute Nachricht (z. B. „Arbeitszahl über Durchschnitt“, „Heizkosten-Vergleich: niedrig“, weniger Strom als üblich) – der Betrag rechts steht dann ebenfalls grün. <b>Rot</b> = kostet Geld, stört oder verfälscht die Auswertung: alle Verbesserungen, Warnungen und Störungen, dazu Infos wie „Zählerstände springen“ oder „Leistung wird negativ gemessen“ – der Betrag steht rot. <b>Ohne Punkt</b> = nur zur Kenntnis, weder gut noch schlecht. Die Farbe des Symbols selbst zeigt weiter die Stufe (blau Info, gelb Verbesserung, orange Warnung, rot Störung). Im Verlauf haben die Einträge denselben Punkt; Einträge von vor 1.28 bekommen ihn nach ihrer Stufe.",
+        "<b>Gute und schlechte Nachrichten (neu in 1.28):</b> Am Symbol jedes Befunds sitzt unten rechts ein kleiner Punkt. <b>Grün</b> = gute Nachricht (z. B. „Arbeitszahl über Durchschnitt“, „Heizkosten-Vergleich: niedrig“, weniger Strom als üblich) – der Betrag rechts steht dann ebenfalls grün. <b>Rot</b> = kostet Geld, stört oder verfälscht die Auswertung: alle Verbesserungen, Warnungen und Störungen, dazu Infos wie „Zählerstände springen“ oder „Leistung wird negativ gemessen“ – der Betrag steht rot. <b>Kleines blaues „i“</b> (seit 1.30, vorher ohne Punkt) = nur zur Kenntnis, weder gut noch schlecht. Die Farbe des Symbols selbst zeigt weiter die Stufe (blau Info, gelb Verbesserung, orange Warnung, rot Störung). Im Verlauf haben die Einträge denselben Punkt; Einträge von vor 1.28 bekommen ihn nach ihrer Stufe.",
         "<b>Datum in der Zeile (neu in 1.28):</b> Vor dem Titel steht, seit wann die Hausanalyse den Befund feststellt (z. B. „28.12.“, in einem anderen Jahr mit Jahreszahl). Aufgeklappt steht es genau: „Festgestellt seit Mo., 28.12.2026, 08:04 Uhr“ und – wenn sich die Zahlen im Text seither geändert haben – „dieser Stand seit …“. Geprüft wird jeder Befund bei jeder Analyse neu: stündlich, aktuelle Zustände (Fenster, Licht, Störungen) alle 5 Minuten; wann zuletzt, steht oben bei „Zuletzt aktualisiert“. Das Datum erscheint nach der ersten Analyse mit Version 1.28.",
         "<b>Wie lange bleibt eine Meldung gespeichert? (neu in 1.28 erklärt)</b> <b>Angezeigt</b> wird ein Befund genau so lange, wie die Analyse ihn feststellt – trifft er nicht mehr zu, verschwindet er von selbst aus der Liste. <b>Im Verlauf</b> bleibt jeder Befund mit allen Texten, Kosten und deiner Antwort noch 400 Tage nach seinem Ende stehen (höchstens 2.500 Einträge, darüber fallen die ältesten beendeten zuerst weg); ändern sich die Zahlen an einem neuen Tag, wird der alte Stand abgeschlossen und ein neuer Eintrag beginnt – so bleibt jeder Tag nachlesbar. <b>Deine Antworten:</b> „erledigt“ gilt 12 Stunden (besteht der Befund danach noch, steht er wieder offen), „später“ bis zum gewählten Tag, „nichts zu tun“, „nein – mache ich nicht“ und „ignoriert“ so lange, bis du den Befund wieder öffnest. <b>Rückfragen an Claude</b> samt Antworten: 400 Tage, höchstens 300 insgesamt und 20 erledigte je Befund bzw. Bereich. <b>Messwerte</b> speichert die Hausanalyse nicht selbst – sie liest sie aus Home Assistant: 5-Minuten-Werte der letzten 8 Tage, Stundenwerte der letzten 36 Tage, Tageswerte der letzten 400 Tage.",
         "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",

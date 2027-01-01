@@ -656,14 +656,16 @@ class Hausanalyse:
                 if eigen_text:
                     neu["eigen"] = eigen_text
         # ab 1.28.0: „stimmt nicht“ merkt sich die Integration als Wissen – zurückgenommen, wenn der Stand wieder wechselt
-        war_falsch, ist_falsch = alt.get("status") == "falsch", (neu or {}).get("status") == "falsch"
-        if war_falsch != ist_falsch or (ist_falsch and antwort == "notiz"):
+        # ab 1.30.0 (Wunsch des Nutzers): jede Antwort mit Notiz – der Eintrag gehört zur gültigen Antwort (gleiche zeit)
+        if hinweise.merkbar(alt) or hinweise.merkbar(neu):
             wissen = list(self.zustand.get("wissen") or [])
-            if war_falsch:
-                hinweise.wissen_zurueck(wissen, befund_id)
-            if ist_falsch:
+            if hinweise.merkbar(alt):
+                hinweise.wissen_zurueck(wissen, befund_id, str(alt.get("zeit") or ""))
+            if hinweise.merkbar(neu):
+                st_neu = hinweise.stand(neu, heute)["status"]
                 hinweise.wissen_merken(wissen, befund_id, {"titel": titel, "text": befund.get("text") or alt.get("text") or ""},
-                                       (neu or {}).get("notiz") or "", (neu or {}).get("eigen") or "", jetzt.isoformat())
+                                       (neu or {}).get("notiz") or "", (neu or {}).get("eigen") or "",
+                                       str((neu or {}).get("zeit") or jetzt.isoformat()), st_neu)
             self.zustand["wissen"] = wissen
         if neu is None:
             antworten.pop(befund_id, None)
