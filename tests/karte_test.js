@@ -544,7 +544,13 @@ assert.equal(istNeu({ status: "laeuft" }), false);
   assert.ok(kopfVon("messung").includes('<span class="chips"><span class="chip" style="background:#f9a825">1 Verbesserung</span></span>'));
   assert.ok(!html.includes("Prüfen</span>"));
   // am Befund: Warnungen (und Störungen) beschriftet, Verbesserungen und Infos nur mit ihrer Symbolfarbe
-  assert.ok(html.includes(`<span class="t">Messwerte passen nicht zusammen</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span><span class="euro w-schlecht">≈ 4 ct</span>`));
+  assert.ok(html.includes(`<span class="t">Messwerte passen nicht zusammen</span><span class="euro w-schlecht">≈ 4 ct</span>`))
+// ab 1.29.0: die Stufe steht vor dem Titel – bei jedem Befund, nicht nur bei Warnungen
+{
+  const marke = html.indexOf(`<span class="marke stufe-marke" style="background:${orange}">Warnung</span>`);
+  const titel = html.indexOf(`<span class="t">Messwerte passen nicht zusammen</span>`);
+  assert.ok(marke >= 0 && marke < titel && titel - marke < 400);
+}
   assert.ok(html.includes(`<span class="t">Netzzähler sieht weniger</span><span class="marke stufe-marke" style="background:${orange}">Warnung</span></summary>`));
   assert.ok(html.includes('<span class="t">Grundlast: Messung unsicher</span></summary>'));
   assert.ok(html.includes('<span class="t">Haushaltsstrom: Vergleich noch unsicher</span></summary>'));

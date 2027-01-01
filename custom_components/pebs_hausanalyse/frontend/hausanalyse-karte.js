@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.28.0";
+  const VERSION = "1.29.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -3323,6 +3323,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Fragezeichen und Zahnrad (neu in 1.26):</b> „So funktioniert's“ und „Wichtig zu wissen“ stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte. Das <b>Zahnrad</b> daneben öffnet die Schalter „Im Menü mitzählen“; eigene Einstellungen hat diese Karte nicht – welche Zähler und Sensoren genutzt werden, steht weiter unter Einstellungen → Geräte &amp; Dienste. Beide Bereiche schließt du oben oder unten an der farbigen Zeile.",
         "<b>Kleines Fragezeichen am Kasten (neu in 1.26):</b> Die Erklärung zu „Rückfragen an Claude“ und zur Heizkörper-Messung steht direkt dort – hinter dem kleinen grünen Fragezeichen rechts in der Überschrift des Kastens. Tippen öffnet sie grün umrandet (ein zugeklappter Kasten klappt dabei mit auf), ein zweiter Tipp oder „Zuklappen“ schließt sie.",
@@ -3352,6 +3353,7 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>„Stimmt nicht“ – die Hausanalyse lernt dazu (neu in 1.28):</b> War eine Meldung falsch (das Fenster war gar nicht offen, der Wert war ein Messfehler), wähle unter „Stand“ <b>stimmt nicht – die Meldung war falsch</b> und schreib ins Feld darunter, was wirklich war. Der Befund ist damit abgeschlossen, solange er besteht. Die Hausanalyse merkt sich den Fall dauerhaft (die letzten 300): Kommt dieselbe Meldung wieder, steht blau hinterlegt dabei „Vorsicht: schon einmal als falsch gemeldet – damals: …“; nach zwei Meldungen wird eine Verbesserung nur noch als neutrale Info gezeigt (Warnungen und Störungen bleiben, was sie sind). Claude bekommt die gemerkten Fälle bei jeder Rückfrage mit. Nimmst du „stimmt nicht“ zurück (Rückgängig, anderer Stand), ist der Fall wieder vergessen. Im Persönlichen Assistenten gibt es denselben Stand unter „Anders beantworten …“.",
         "<b>Eigene Antworten (neu in 1.28):</b> Unter „Stand“ kannst du ganz unten <b>eigene Antwort eintippen …</b> wählen und in deinen Worten antworten (höchstens 60 Zeichen). Die Hausanalyse liest heraus, was gemeint ist – „war gar nicht so“ = stimmt nicht, „Handwerker bestellt“ = wartet auf Antwort, „passt so“ = nichts zu tun, „getauscht“ = erledigt – und zeigt dir das sofort an („… verstanden als …“). Jede eigene Antwort steht danach in allen Auswahlen mit ihrer Bedeutung dahinter (die letzten 40). <b>Versteht sie eine Antwort nicht</b>, steht der Befund auf „zu klären“, und im Persönlichen Assistenten fragt „Zu tun“ › „Zu entscheiden“ › „Hausanalyse: neue Antworten“ einmal, was sie bedeutet – das gilt dann für alle Befunde mit dieser Antwort und ändert sich dort auch wieder.",
         "<b>Aufgeklappter Befund klar gegliedert (neu in 1.28):</b> Ein offener Befund hat einen Rahmen, damit du siehst, wo der nächste beginnt. Innen trennen Linien drei Teile: oben die <b>Information</b> (Text, Kosten, Warum, Tipp, dazu Kopieren, Teilen, Als Aufgabe), dann <b>Deine Entscheidung</b> (Stand und das Notizfeld gehören zusammen: Die Notiz ist der Grund zu deinem Stand – sie steht am Befund und im Verlauf, Claude bekommt sie bei jeder Rückfrage mit, und bei „stimmt nicht“ merkt sich die Hausanalyse sie als das, was wirklich war), zuletzt <b>Frage an Claude</b>.",
@@ -3707,10 +3709,11 @@
       return `<details class="befund${zaehlt ? " zaehlt" : ""}${zu ? " zu" : ""}${ohneTun ? " ohne-tun" : ""}${zurueck ? " zurueck" : ""}" style="--f:${farbe}"${offen ? " open" : ""} data-k="${esc(k)}"><summary>`
         + haken
         + symbolHtml(f, farbe)
+        // ab 1.29.0 (Wunsch vom 1.1.2027): vor jeder Zeile steht, was es ist – Info, Verbesserung, Warnung, Störung
+        + `<span class="marke stufe-marke" style="background:${farbe}">${esc(STUFE_TEXT[s.stufe_vorher || f.stufe] || STUFE_TEXT.info)}</span>`
         + (datumKurz(f.seit) ? `<span class="seit" title="${esc(seitText(f))}">${esc(datumKurz(f.seit))}</span>` : "")
         + `<span class="t">${esc(f.titel)}</span>`
         + this._cz(this._czIds(`befund:${f.id}`))
-        + (zaehlt ? `<span class="marke stufe-marke" style="background:${farbe}">${esc(STUFE_TEXT[f.stufe])}</span>` : "")
         + this._hChips(s)
         + (f.kosten_kurz ? `<span class="euro w-${wertungVon(f)}">${esc(f.kosten_kurz)}</span>` : "")
         + `</summary><div class="koerper">${seitText(f) ? `<p class="seit-lang">${esc(seitText(f))}</p>` : ""}${wissenHtml(f)}${this._befundKoerper(f)}${this._befundWg(f)}`

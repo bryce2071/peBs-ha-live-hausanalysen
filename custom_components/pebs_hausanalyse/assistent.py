@@ -27,7 +27,7 @@ GRUPPE_ANTWORTEN = "antworten"  # ab 1.28.0: eigene Antworten, deren Bedeutung n
 FORM_ZUSTAND = ("zu_pruefen", "zu_klaeren", "wartet", "spaeter", "falsch", "abgelehnt", "ignoriert")
 EIGEN = "eigen:"
 ZAEHLT = ("warnung", "alarm")
-STUFE_NAME = {"warnung": "Bitte prüfen", "alarm": "Störung"}
+STUFE_NAME = {"info": "Info", "hinweis": "Verbesserung", "warnung": "Warnung", "alarm": "Störung"}  # wie STUFE_TEXT der Karte
 
 AKTION_ERLEDIGT = {"key": "erledigt", "name": "Erledigt", "icon": "mdi:check", "haupt": True}
 AKTION_NICHTS = {"key": "hat_sich_erledigt", "name": "Nichts zu tun", "icon": "mdi:check-circle-outline"}
@@ -83,7 +83,8 @@ def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
     a = b.get("antwort") if isinstance(b.get("antwort"), dict) else {}
     st = str(a.get("status") or "offen")
     offen = bool(a.get("offen", True)) if a else True
-    unter = [STUFE_NAME.get(eigentliche_stufe(b), ""), bereich_name, str(b.get("kosten_kurz") or "")]
+    stufe = STUFE_NAME.get(eigentliche_stufe(b), "")  # ab 1.29.0: steht vor dem Titel
+    unter = [bereich_name, str(b.get("kosten_kurz") or "")]
     if a.get("besteht"):
         unter.append("besteht weiterhin")
     if st != "offen":
@@ -92,7 +93,7 @@ def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
             f"Warum: {b['warum']}" if b.get("warum") else "", f"Tipp: {b['tipp']}" if b.get("tipp") else "",
             f"Notiz: {a['notiz']}" if a.get("notiz") else ""]
     e: dict[str, Any] = {"id": str(b["id"]), "datum": str(b.get("seit") or heute)[:10],
-                         "titel": str(b.get("titel") or ""), "unter": " · ".join(x for x in unter if x),
+                         "titel": (f"{stufe}: " if stufe else "") + str(b.get("titel") or ""), "unter": " · ".join(x for x in unter if x),
                          "hinweis": "\n".join(x for x in text if x)}
     if not offen:
         e["aktionen"] = [dict(AKTION_OFFEN)]

@@ -524,3 +524,11 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   „gestern offen“ zählen einen hängenden Kontakt weiter mit.
 - Regel daraus für neue Befunde: Zeitangaben nie aus `D.seit` (zuletzt geändert) nehmen, wenn es einen Verlauf gibt.
 
+
+## Stufe vor jeder Zeile (ab 1.29.0)
+
+- Wunsch des Nutzers (1.1.2027): vor jeder Befund-Zeile steht, was es ist. Karte: `stufe-marke` für jeden Befund
+  (`STUFE_TEXT[s.stufe_vorher || f.stufe]`: Info, Verbesserung, Warnung, Störung) direkt nach dem Symbol, vor Datum
+  und Titel – vorher nur bei Warnung/Störung hinter dem Titel. Assistent: `assistent.STUFE_NAME` mit denselben
+  Wörtern, als „<Stufe>: “ vor dem Titel des Eintrags (nicht mehr in der Unterzeile).
+- Noch offen (er entscheidet nach dem Ansehen): ob auch „Verbesserung“ und „Info“ in den Assistenten sollen.

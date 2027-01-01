@@ -37,7 +37,7 @@ def test_gruppen_und_jedes_thema_nur_einmal():
     assert [e["id"] for e in bef["verworfen"]] == ["heizung.d"]
     a = bef["eintraege"][1]
     assert [x["key"] for x in a["aktionen"]] == ["erledigt", "hat_sich_erledigt", "vorschlag:r1:0", "anders"]
-    assert a["unter"] == "Bitte prüfen · Heizung · ≈ 10 €/Jahr" and "Tipp: Zudrehen." in a["hinweis"]
+    assert a["titel"] == "Warnung: Ventil offen" and a["unter"] == "Heizung · ≈ 10 €/Jahr" and "Tipp: Zudrehen." in a["hinweis"]
     # Vorschlag 0 hängt am offenen Befund, 3 am beantworteten (entfällt), 4 ist übernommen
     assert [e["id"] for e in vor["eintraege"]] == ["r1:1", "r1:2"]
     assert [x["key"] for x in vor["eintraege"][0]["aktionen"]] == ["uebernehmen", "nicht"]
