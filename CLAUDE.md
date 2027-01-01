@@ -509,9 +509,8 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   vor), Gruppe `GRUPPE_ANTWORTEN` („Hausanalyse: neue Antworten“, `antwort_eintraege`). Der Assistent zeigt Gruppen und
   Felder allgemein – dort war nichts zu ändern.
 - Tests: `test_eigene_antworten_deuten`, `test_stimmt_nicht_wird_wissen`, `tests/test_ha.py` (Ablauf), Karte.
-- Offen (vom Nutzer angesprochen, 1.1.2027): Die Auswahl „Stand“ sieht nicht in allen peBs-Karten gleich aus
-  (Assistent: 11 px, grau; hier 0,9 em, Textfarbe) – Vorlage klären und in allen Karten angleichen; „stimmt nicht“ und
-  eigene Antworten gibt es bisher nur hier.
+- Erledigt am 1.1.2027: „Stand“ sieht in allen Karten mit Zustand gleich aus (Baustein `PebsAuswahl`); „stimmt nicht“, eigene
+  Antworten und das Lernen daraus (`lernen.py`) gibt es auch in den anderen acht.
 
 ## Fensterkontakte plausibel lesen (ab 1.28.0)
 
@@ -533,7 +532,7 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   (`STUFE_TEXT[s.stufe_vorher || f.stufe]`: Info, Verbesserung, Warnung, Störung) direkt nach dem Symbol, vor Datum
   und Titel – vorher nur bei Warnung/Störung hinter dem Titel. Assistent: `assistent.STUFE_NAME` mit denselben
   Wörtern, als „<Stufe>: “ vor dem Titel des Eintrags (nicht mehr in der Unterzeile).
-- Noch offen (er entscheidet nach dem Ansehen): ob auch „Verbesserung“ und „Info“ in den Assistenten sollen.
+- Entschieden am 1.1.2027: „Verbesserung“ steht auch im Assistenten, „Info“ bleibt in der Karte (ab 1.32.0, siehe unten).
 
 ## Jede Notiz wird gemerkt, „i“ für neutral (ab 1.30.0)
 
@@ -600,3 +599,8 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Der Kontakt wird nie umgestellt (das macht nur der Nutzer auf der Startseite). `_fenster_offen` in `raeume.py` bleibt, wie es
   ist: Der Regler pausiert ja wirklich, solange der Kontakt „offen“ meldet.
 - Karte: `_fensterFuehlerHtml` (`extra.fenster_fuehler`), zugeklappt im Bereich. Test: `tests/test_fenster_temperatur.py`.
+- Übergangslösung für die Küche (1.1.2027, nur in Home Assistant, nicht in diesem Repo): Der Heizungsregler ThermoSmart hört dort
+  auf `binary_sensor.kuche_fenster_furs_heizen` statt auf den Kontakt. Die Automation „Küche: hängenden Fensterkontakt an der
+  Temperatur erkennen“ nutzt dieselbe Regel wie `temperatur_urteil` (erst ≥ 1 K kälter, dann ≥ 1 K wärmer) und lässt dann wieder
+  heizen. Anleitung samt Rückbau und eigenem Raumfühler: Dashboard „Haus“, Tab „Heizung“, Abschnitt „Küche“. Bekommt die Küche
+  einen eigenen Fühler, an drei Stellen ändern: ThermoSmart, Automation und hier im Options-Schritt `fensterfuehler`.
