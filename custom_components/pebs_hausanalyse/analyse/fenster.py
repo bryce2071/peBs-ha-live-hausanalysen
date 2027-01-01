@@ -17,6 +17,13 @@ RAUM = 20.0
 FLATTERN_S = 15
 FLATTERN_WECHSEL = 3
 RUECKBLICK_TAGE = 36
+# Raumtemperatur als zweiter Beweis (ab 1.34.0). An zehn Tagen echter Öffnungen geprüft: Bei keinem wirklich offenen
+# Fenster stieg die Temperatur nach einem Abfall um 1 K wieder um 1 K – beim hängengebliebenen Kontakt schon.
+TEMP_ABFALL = 1.0  # so viel kälter: Das Fenster war bzw. ist wirklich offen
+TEMP_ANSTIEG = 1.0  # so viel wärmer als am tiefsten Punkt: Es ist vermutlich wieder zu
+TEMP_RUHE_MIN = 30  # so lange muss der tiefste Punkt her sein
+TEMP_AUSSEN_ABSTAND = 6.0  # draußen mindestens so viel kälter als drinnen, sonst sagt die Raumtemperatur nichts
+EPISODE_MIN = 60  # so lang muss eine Öffnung von gestern mindestens sein, damit sie nachgeprüft wird
 
 
 def _zu_text(z: str | None) -> str:
@@ -50,6 +57,65 @@ def seit_laut_verlauf(D: Daten, f: str) -> tuple[dt.datetime | None, bool, int]:
     return beginn, mindestens, wechsel
 
 
+def fuehler_zuordnung(D: Daten, nur_automatisch: bool = False) -> dict[str, dict[str, str]]:
+    """Fensterkontakt → Temperaturfühler: {"fuehler", "art" raum|heizkoerper|"", "wahl" auto|hand, "raum"}.
+
+    Von Hand gewählt (Einstellungen › „Fenster und Temperaturfühler“; leer = bewusst keiner) geht vor. Sonst der
+    Raumfühler im selben Raum, ersatzweise der Fühler im Thermostat dieses Raums."""
+    hand = {} if nur_automatisch else (D.cfg.get("fenster_fuehler") or {})
+    trv = {g["temp"]: D.bereiche.get(t) for t in D.liste("thermostate") if (g := D.geschwister.get(t) or {}).get("temp")}
+    ergebnis: dict[str, dict[str, str]] = {}
+    for f in D.liste("fenster"):
+        raum = D.bereiche.get(f) or ""
+        if f in hand:
+            eid = str(hand[f] or "")
+        else:
+            eid = next((x for x in D.liste("raumfuehler") if raum and D.bereiche.get(x) == raum), "") \
+                or next((x for x, r in trv.items() if raum and r == raum), "")
+        ergebnis[f] = {"fuehler": eid, "raum": raum, "wahl": "hand" if f in hand else "auto",
+                       "art": "" if not eid else "heizkoerper" if eid in trv else "raum"}
+    return ergebnis
+
+
+def temperatur_urteil(D: Daten, fuehler: str, beginn: dt.datetime, ende: dt.datetime) -> dict:
+    """Was die Raumtemperatur zu einer Öffnung sagt: ``art`` „zu“ (erst kälter, dann wieder deutlich wärmer, obwohl der
+    Kontakt „offen“ meldet – ``zu_seit``), „offen“ (deutlich kälter geworden), „unklar“ (kaum verändert) oder „“ (keine
+    Werte bzw. draußen nicht kalt genug)."""
+    reihe = [(z.start, z.mittel) for z in D.fuenfzeilen(fuehler, beginn - dt.timedelta(minutes=30), ende) if z.mittel is not None]
+    davor = [w for z, w in reihe if z <= beginn]
+    danach = [(z, w) for z, w in reihe if z > beginn]
+    jetzt = D.wert(fuehler)
+    if jetzt is not None and (D.jetzt - ende).total_seconds() < 300:
+        danach.append((ende, jetzt))
+    if not davor or not danach:
+        return {"art": ""}
+    start = davor[-1]
+    aussen = D.mittelwert(D.c("aussentemp"), beginn - dt.timedelta(hours=1), ende)
+    if aussen is None or start - aussen < TEMP_AUSSEN_ABSTAND:
+        return {"art": ""}
+    tief, tief_zeit = start, beginn
+    for z, w in danach:
+        if w <= tief:
+            tief, tief_zeit = w, z
+        elif start - tief >= TEMP_ABFALL and w - tief >= TEMP_ANSTIEG and (z - tief_zeit).total_seconds() >= TEMP_RUHE_MIN * 60:
+            return {"art": "zu", "start": start, "tief": tief, "zu_seit": tief_zeit, "jetzt": danach[-1][1]}
+    return {"art": "offen" if start - tief >= TEMP_ABFALL else "unklar", "start": start, "tief": tief, "jetzt": danach[-1][1]}
+
+
+def _offen_dauer(D: Daten, f: str, fuehler: str, start: dt.datetime, ende: dt.datetime) -> float:
+    """Wie lange das Fenster im Zeitraum offen war (s) – ohne die Zeit, in der es laut Raumtemperatur schon wieder zu war."""
+    dauer = D.dauer(f, start, ende, OFFEN)
+    if not fuehler or dauer < EPISODE_MIN * 60:
+        return dauer
+    for a, b in D.einschaltungen(f, start - dt.timedelta(days=2), None, OFFEN, luecke_s=120):
+        if b <= start or a >= ende or (b - a).total_seconds() < EPISODE_MIN * 60:
+            continue
+        u = temperatur_urteil(D, fuehler, a, b)
+        if u["art"] == "zu":
+            dauer -= D.dauer(f, max(start, u["zu_seit"]), min(ende, b), OFFEN) if u["zu_seit"] < min(ende, b) else 0
+    return max(0.0, dauer)
+
+
 def _wann(D: Daten, zeit: dt.datetime) -> str:
     lokal = zeit.astimezone(D.tz)
     return f"{lokal:%H:%M} Uhr" if lokal.date() == D.heute else f"{lokal:%d.%m. %H:%M} Uhr"
@@ -80,11 +146,16 @@ def analysieren(D: Daten) -> Bereich:
     offen_jetzt = [f for f in fenster if D.zustand(f) in OFFEN]
     B.kennzahl("offen", "Fenster offen", len(offen_jetzt), "", 0, symbol="mdi:window-open",
                vergleich=aufzaehlung([D.name(f) for f in offen_jetzt]) if offen_jetzt else "alle zu")
+    zuordnung = fuehler_zuordnung(D)
+    B.extra["fenster_fuehler"] = [
+        {"fenster": D.name(f), "raum": z["raum"], "fuehler": D.name(z["fuehler"]) if z["fuehler"] else "", "art": z["art"],
+         "wahl": z["wahl"], "temp": D.wert(z["fuehler"]), "erreichbar": D.verfuegbar(f)}
+        for f, z in zuordnung.items()]
     gesamt_gestern = 0.0
     lange: list[str] = []
     lange_s = 0.0
     for f in fenster:
-        dauer = D.dauer(f, g_s, g_e, OFFEN)
+        dauer = _offen_dauer(D, f, zuordnung[f]["fuehler"], g_s, g_e)
         gesamt_gestern += dauer
         if dauer >= 2 * 3600:
             lange.append(f"{D.name(f)} {dauer_text(dauer)}")
@@ -97,12 +168,46 @@ def analysieren(D: Daten) -> Bereich:
         if not seit:
             continue
         dauer = (D.jetzt - seit).total_seconds()
-        if wechsel >= FLATTERN_WECHSEL and dauer >= 20 * 60:
+        fuehler = zuordnung[f]["fuehler"]
+        u = temperatur_urteil(D, fuehler, seit, D.jetzt) if fuehler else {"art": ""}
+        # Steht im selben Raum noch ein Fenster offen, kann auch das die Abkühlung erklären
+        anderes = [D.name(x) for x in offen_jetzt if x != f and zuordnung[x]["fuehler"] == fuehler]
+        if u["art"] == "zu":
+            je_h = kosten_je_stunde(D, aussen)
+            offen_s = max(0.0, (u["zu_seit"] - seit).total_seconds())
+            B.neu(
+                f"unsicher_{f}", "hinweis", f"{D.name(f)} meldet „offen“ – vermutlich ist es wieder zu",
+                f"Der Kontakt steht seit {_wann(D, seit)} auf „offen“. {D.name(fuehler)} fiel danach von {de(u['start'])} auf "
+                f"{de(u['tief'])} °C und steigt seit etwa {_wann(D, u['zu_seit'])} wieder (jetzt {de(u['jetzt'])} °C). Das "
+                "Fenster war also zuerst wirklich offen und ist seitdem vermutlich zu.",
+                kosten=(f"grob {euro(je_h * offen_s / 3600)} – gerechnet nur bis zum Schließen ({dauer_text(offen_s)})."
+                        if je_h is not None else "ohne Außentemperatur nicht rechenbar."),
+                kosten_kurz=kurz(je_h * offen_s / 3600) if je_h is not None else "",
+                warum="Bei offenem Fenster und Kälte draußen wird ein Raum nicht wieder wärmer. Steigt die Temperatur trotzdem, ist "
+                      "das Fenster zu und nur der Kontakt auf „offen“ hängen geblieben. Solange er das meldet, pausieren auch "
+                      "Heizregler, die auf das Fenster hören – der Raum bleibt dann zu kalt.",
+                tipp="Nachsehen, ob das Fenster zu ist. Wenn ja: auf der Startseite „Das Fenster ist nicht geöffnet“ antippen, dann "
+                     "heizt der Regler wieder. Passiert das öfter, Magnet näher an den Kontakt setzen. War es doch offen: unter "
+                     "„Stand“ „stimmt nicht“ wählen.",
+                symbol="mdi:window-closed-variant",
+                werte={"seit": seit.isoformat(), "zu_seit": u["zu_seit"].isoformat(), "fuehler": fuehler},
+            )
+            continue
+        if u["art"] == "offen":
+            abfall = (f" {D.name(fuehler)} fiel seitdem von {de(u['start'])} auf {de(u['tief'])} °C"
+                      + (f" (auch offen: {aufzaehlung(anderes)})." if anderes else " – das spricht dafür, dass es wirklich offen ist."))
+        elif u["art"] == "unklar" and dauer >= 2 * 3600:
+            abfall = (f" {D.name(fuehler)} fiel seitdem nur um {de(max(0.0, u['start'] - u['tief']))} °C – das Fenster ist gekippt "
+                      "oder schon zu, das lässt sich daraus nicht entscheiden.")
+        else:
+            abfall = ""
+        wirklich_offen = u["art"] == "offen" and not anderes
+        if wechsel >= FLATTERN_WECHSEL and dauer >= 20 * 60 and not wirklich_offen:
             B.neu(
                 f"unsicher_{f}", "hinweis", f"{D.name(f)} meldet „offen“ – vermutlich ist es zu",
                 f"Der Kontakt steht seit {_wann(D, seit)} auf „offen“. Direkt davor wechselte er in wenigen Sekunden "
                 f"{wechsel + 1}-mal zwischen offen und zu – so sieht es aus, wenn ein Fenster geschlossen wird und der Kontakt an "
-                "der Schaltgrenze hängen bleibt.",
+                "der Schaltgrenze hängen bleibt." + abfall,
                 kosten=f"{KEINE} – wenn das Fenster zu ist, geht keine Wärme verloren. Lüftungskosten werden für dieses Fenster "
                        "deshalb nicht gerechnet.",
                 warum="Magnet und Kontakt sitzen zu weit auseinander oder sind verrutscht; dann reicht eine kleine Bewegung des "
@@ -119,7 +224,7 @@ def analysieren(D: Daten) -> Bereich:
             je_h = kosten_je_stunde(D, aussen)
             B.neu(
                 f"offen_{f}", "hinweis", f"{D.name(f)} ist seit {dauer_text(dauer)} offen",
-                f"Geöffnet seit {'mindestens ' if mindestens else ''}{_wann(D, seit)}" + (f", draußen {de(aussen)} °C." if aussen is not None else "."),
+                f"Geöffnet seit {'mindestens ' if mindestens else ''}{_wann(D, seit)}" + (f", draußen {de(aussen)} °C." if aussen is not None else ".") + abfall,
                 kosten=(f"grob {euro(je_h * dauer / 3600)} bisher, jede weitere Stunde ≈ {euro(je_h)} – nur für die ausgetauschte Luft "
                         f"(gekippt, ≈ {de(LUFT_GEKIPPT, 0)} m³/h); das Auskühlen der Wände kommt dazu.") if je_h is not None
                 else "ohne Außentemperatur nicht rechenbar.",

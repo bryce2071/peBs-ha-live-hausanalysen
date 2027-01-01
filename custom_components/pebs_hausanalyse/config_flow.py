@@ -15,6 +15,8 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import erkennung
+from .analyse.basis import Daten
+from .analyse.fenster import fuehler_zuordnung
 from .const import ABSCHNITTE, DOMAIN, FELDER, NAME, STANDARD, Feld
 
 EINRICHTUNG = ("wohnflaeche", "personen", "baujahr")
@@ -104,7 +106,7 @@ class HausanalyseConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class HausanalyseOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=[*ABSCHNITTE, "erkennen"])
+        return self.async_show_menu(step_id="init", menu_options=[*ABSCHNITTE, "fensterfuehler", "erkennen"])
 
     async def _abschnitt(self, name: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
         felder = ABSCHNITTE[name]
@@ -133,6 +135,36 @@ class HausanalyseOptionsFlow(OptionsFlow):
 
     async def async_step_messung(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._abschnitt("messung", user_input)
+
+    async def async_step_fensterfuehler(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Ab 1.34.0: je Fensterkontakt ein Feld mit seinem Temperaturfühler (Name des Kontakts = Beschriftung).
+
+        Gespeichert wird in ``fenster_fuehler`` nur, was von der automatischen Zuordnung abweicht – so folgt der Rest
+        weiter den Räumen; leer = kein Fühler."""
+        from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+        from . import datenquellen  # noqa: PLC0415
+
+        alt = dict(self.config_entry.options or {})
+        bereiche, _, geschwister = datenquellen.struktur(
+            self.hass, datenquellen.alle_entitaeten(alt), list(alt.get("thermostate") or []))
+        D = Daten(jetzt=dt_util.now(), cfg=alt, bereiche=bereiche, geschwister=geschwister)
+        automatisch = fuehler_zuordnung(D, nur_automatisch=True)
+        felder: dict[str, str] = {}  # Beschriftung → Kontakt
+        for eid in automatisch:
+            s = self.hass.states.get(eid)
+            name = str((s.attributes.get("friendly_name") if s else "") or eid).replace(".", " ")
+            felder[name if name not in felder else f"{name} ({eid.split('.', 1)[-1]})"] = eid
+        if user_input is not None:
+            alt["fenster_fuehler"] = {
+                eid: str(user_input.get(name) or "") for name, eid in felder.items()
+                if str(user_input.get(name) or "") != automatisch[eid]["fuehler"]}
+            return self.async_create_entry(data=alt)
+        jetzt = fuehler_zuordnung(D)
+        auswahl = selector.EntitySelector(selector.EntitySelectorConfig(domain=["sensor"], device_class=["temperature"]))
+        return self.async_show_form(step_id="fensterfuehler", data_schema=vol.Schema({
+            vol.Optional(name, description={"suggested_value": jetzt[eid]["fuehler"] or None}): auswahl
+            for name, eid in felder.items()}))
 
     async def async_step_erkennen(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Automatische Erkennung erneut laufen lassen – füllt nur leere Felder."""

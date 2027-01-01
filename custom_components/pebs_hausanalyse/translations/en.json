@@ -33,6 +33,7 @@
           "mobilitaet": "Wallbox and EV",
           "geraete": "Appliances and lights",
           "messung": "Radiator measurement",
+          "fensterfuehler": "Windows and temperature sensors",
           "erkennen": "Detect empty fields"
         }
       },
@@ -191,6 +192,10 @@
           "test_heizkoerper": "Empty = the hallway/entrance from 'radiators without thermostat'.",
           "test_temperatur": "Smart thermostats of measured radiators are held at this value so the valves stay open; restored afterwards."
         }
+      },
+      "fensterfuehler": {
+        "title": "Windows and temperature sensors",
+        "description": "Which sensor measures the room with this window? Empty = do not check this window."
       }
     }
   },

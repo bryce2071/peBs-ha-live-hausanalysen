@@ -30,7 +30,7 @@ Claude about any finding or area. German UI.*
 | Wallbox & E-Auto | geladene Energie, Verbrauch je 100 km (winterbereinigt), Netzstrom fürs Auto obwohl PV übrig war, Ladegrenze 100 %, Akku-Gesundheit |
 | Haushaltsgeräte | Läufe von Waschmaschine, Trockner, Spülmaschine je Woche und kWh je Lauf gegen ähnliche Haushalte – oder, mit **Gerätedaten**, gegen den Verbrauch laut Energielabel des eigenen Geräts, Läufe ohne Sonnenstrom (nur, wenn der Überschuss sie gedeckt hätte), **Kühlschrank** (gegen effiziente Geräte bzw. das eigene Etikett, plötzlich mehr, Dauerlauf), weitere Geräte mit plötzlichem Mehrverbrauch |
 | Licht | Lampen, die sehr lange oder nachts brennen, mehr Licht als sonst, Licht bei Abwesenheit oder kräftiger Sonne – jeweils mit Kosten aus der Leistung jeder Lampe (gemessen z. B. per Powercalc, eingetragen oder geschätzt) |
-| Fenster | lange offen bei Kälte, gestern lange gekippt, Kontakte nicht erreichbar |
+| Fenster | lange offen bei Kälte, gestern lange gekippt, Kontakte nicht erreichbar, hängende Kontakte (Raumtemperatur steigt trotz „offen“ wieder) |
 | Messwerte | nicht verfügbare Sensoren, unbekannte Anwesenheit, Zähler mit Sprüngen |
 
 Jeder Befund hat **Stufe** (Info, Verbesserung, Warnung, Störung), **Was ist**, **Kosten** (was es kostet oder sparen
@@ -250,6 +250,8 @@ MIT
 - Eigene Antworten als freier Text; unklare fragt der peBs Assistent unter „Zu entscheiden“ nach.
 - Fensterkontakte: „seit“ aus dem Verlauf statt seit dem letzten Neustart; flatternde Kontakte werden als
   „vermutlich zu“ gemeldet.
+- Raumtemperatur als zweiter Beweis: Steigt sie trotz „offen“ wieder, gilt das Fenster als vermutlich zu; welcher Fühler zu
+  welchem Fenster gehört, lässt sich unter „Konfigurieren“ › „Fenster und Temperaturfühler“ wählen (ab 1.34.0).
 - Aufgeklappte Befunde mit Rahmen und getrennten Abschnitten; in der Hilfe steht, wie lange Meldungen gespeichert bleiben.
 
 ## Haftungsausschluss

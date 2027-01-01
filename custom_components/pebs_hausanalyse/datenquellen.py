@@ -16,7 +16,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 from homeassistant.util import dt as dt_util
 
-from .analyse.basis import Punkt, Zeile, Zustand
+from .analyse.basis import Daten, Punkt, Zeile, Zustand
+from .analyse.fenster import fuehler_zuordnung
 from .const import FUENF_TAGE, HISTORIE_TAGE, SPRUNG_GRENZE, TAGE_JAHR
 
 _LOGGER = logging.getLogger(__name__)
@@ -307,6 +308,7 @@ def alle_entitaeten(opt: dict[str, Any]) -> list[str]:
             ids.append(opt[key])
         elif f.art == "entitaeten":
             ids += _listen(opt, (key,))
+    ids += [str(x) for x in (opt.get("fenster_fuehler") or {}).values() if x]  # ab 1.34.0: von Hand gewählte Fühler
     return ids
 
 
@@ -330,7 +332,10 @@ async def alles_holen(hass: HomeAssistant, opt: dict[str, Any], messung: dict[st
     tage, spruenge_tag = await statistik(hass, _ids(opt, TAGESWERTE), jetzt - dt.timedelta(days=TAGE_JAHR), jetzt, "day")
     fuehler = fuehler_suchen(hass, opt)
     zugeordnet = [p["fuehler"] for r in (messung or {}).get("runden") or [] for p in r.get("positionen") or [] if p.get("fuehler")]
-    fuenf_ids = list(dict.fromkeys(_ids(opt, FUENF) + _listen(opt, FUENF_LISTEN) + fuehler + zugeordnet))
+    # ab 1.34.0: Fühler der Fenster in 5-Minuten-Schritten – zweiter Beweis für offen bzw. zu
+    am_fenster = [z["fuehler"] for z in fuehler_zuordnung(
+        Daten(jetzt=jetzt, cfg=opt, bereiche=bereiche, geschwister=geschwister)).values() if z["fuehler"]]
+    fuenf_ids = list(dict.fromkeys(_ids(opt, FUENF) + _listen(opt, FUENF_LISTEN) + fuehler + zugeordnet + am_fenster))
     fuenf, _ = await statistik(hass, fuenf_ids, jetzt - dt.timedelta(days=FUENF_TAGE), jetzt, "5minute")
     for eid, n in spruenge_tag.items():
         spruenge[eid] = max(spruenge.get(eid, 0), n)

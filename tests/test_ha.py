@@ -108,7 +108,7 @@ async def test_optionen_abschnitte():
     flow.hass = ha_attrappe.FakeHass()
     flow.config_entry = eintrag
     menu = await flow.async_step_init()
-    assert menu["menu_options"] == [*ABSCHNITTE, "erkennen"]
+    assert menu["menu_options"] == [*ABSCHNITTE, "fensterfuehler", "erkennen"]
     form = await flow.async_step_heizung()
     assert form["data_schema"].felder == [f.key for f in ABSCHNITTE["heizung"]]
     erg = await flow.async_step_heizung({"thermostate": ["climate.h1", "climate.h2"], "heizkoerper_ohne": " Bad\nWC | EG "})
@@ -118,6 +118,18 @@ async def test_optionen_abschnitte():
     erg = await flow.async_step_haus({"wohnflaeche": 181, "personen": 4.0})
     assert erg["data"]["personen"] == 4 and isinstance(erg["data"]["personen"], int)
     assert all(k in FELDER for k in erg["data"])
+
+
+async def test_fenster_und_fuehler_einstellen():
+    """Ab 1.34.0: je Fensterkontakt ein Feld; gespeichert wird nur, was von der automatischen Zuordnung abweicht."""
+    flow = config_flow.HausanalyseOptionsFlow()
+    flow.hass = ha_attrappe.FakeHass()
+    flow.config_entry = ha_attrappe.ConfigEntry(options={"fenster": ["binary_sensor.k1", "binary_sensor.k2"], "wohnflaeche": 100.0})
+    form = await flow.async_step_fensterfuehler()
+    assert form["step_id"] == "fensterfuehler" and len(form["data_schema"].felder) == 2
+    name = form["data_schema"].felder[0]
+    erg = await flow.async_step_fensterfuehler({name: "sensor.fuehler"})
+    assert erg["data"]["fenster_fuehler"] == {"binary_sensor.k1": "sensor.fuehler"} and erg["data"]["wohnflaeche"] == 100.0
 
 
 async def test_alle_formulare_bauen():

@@ -33,6 +33,7 @@ zum Suchen mit `grep`. Kommt eine Funktion dazu oder zieht sie um, Überblick un
 | Wallbox, E-Auto | `analyse/mobilitaet.py` | `analysieren` |
 | Haushaltsgeräte und ihre Läufe | `analyse/geraete.py` | `laeufe` |
 | Licht und Kosten je Lampe | `analyse/licht.py` | `leistungen`, `anwesenheit` |
+| Raumtemperatur als Beweis für offen/zu, Zuordnung Fenster → Fühler | `analyse/fenster.py`, `config_flow.py`, Karte | `temperatur_urteil`, `fuehler_zuordnung`, `async_step_fensterfuehler` |
 | Fenster und Lüften | `analyse/fenster.py` | `kosten_je_stunde` |
 | Kontakt-Prüfung (Fenster offen/zu nach Neustart) | nicht in diesem Repo, siehe „Kontakt-Prüfung“ unten | `sensor.fensterkontakte_pruefung` |
 | Fehlende oder springende Messwerte | `analyse/messwerte.py` | `analysieren` |
@@ -582,3 +583,20 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   haben dafür `lernen.py`; die Hausanalyse behält ihr eigenes Wissen (`analyse/hinweise.py`).
 - Ereignis `pebs_antwort_bedeutung` {text, bedeutung, von}: `async_antwort_bedeutung` sendet es, `_bedeutung_von_anderen`
   übernimmt die der anderen (ohne wieder zu senden) – dieselbe Frage kommt nur einmal. Test in `tests/test_ha.py`.
+
+## Raumtemperatur als zweiter Beweis für Fenster (ab 1.34.0)
+
+- Wunsch des Nutzers (1.1.2027): Ob ein Fenster wirklich offen ist, soll sich aus anderen Hinweisen erschließen lassen.
+- `fenster.fuehler_zuordnung`: Kontakt → Fühler (von Hand aus `options["fenster_fuehler"]`, leer = keiner; sonst Raumfühler
+  im selben Raum, sonst Fühler im Thermostat). Einstellbar im Options-Schritt `fensterfuehler` (je Kontakt ein Feld, der Name
+  des Kontakts ist der Feldname); gespeichert wird nur, was von der Automatik abweicht.
+- `fenster.temperatur_urteil`: „zu“ = nach ≥ 1 K Abfall wieder ≥ 1 K wärmer, „offen“ = ≥ 1 K kälter, „unklar“, „“ = keine
+  Aussage (draußen < 6 K kälter, keine Werte). Grundlage: 5-Minuten-Werte (8 Tage), dazu der jetzige Wert.
+- An echten Öffnungen aus zehn Tagen geprüft (18 mit mindestens 40 Minuten, 5 Fenster): „zu“ kam genau einmal, beim hängenden
+  Kontakt. Umgekehrt taugt „kaum kälter“ nicht als Beweis für „zu“: Auch wirklich offene (gekippte) Fenster änderten den Fühler
+  teils stundenlang um weniger als 1 K – deshalb bleibt das „unklar“. Nicht verschärfen, ohne neu zu prüfen.
+- Lehre aus dem Anlass: Die Flatter-Regel aus 1.28.0 sagte „vermutlich zu“, obwohl der Raum danach um mehrere Grad auskühlte –
+  das Fenster war stundenlang wirklich offen und erst später zu. Deshalb geht „wirklich offen“ jetzt vor dem Flattern.
+- Der Kontakt wird nie umgestellt (das macht nur der Nutzer auf der Startseite). `_fenster_offen` in `raeume.py` bleibt, wie es
+  ist: Der Regler pausiert ja wirklich, solange der Kontakt „offen“ meldet.
+- Karte: `_fensterFuehlerHtml` (`extra.fenster_fuehler`), zugeklappt im Bereich. Test: `tests/test_fenster_temperatur.py`.

@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.33.0";
+  const VERSION = "1.34.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -3399,6 +3399,7 @@
         "<b>Bedeutung gilt überall (neu in 1.33):</b> Sagst du im Persönlichen Assistenten einmal, was eine eigene Antwort bedeutet, gilt das in allen peBs-Karten mit „Stand“ oder „Zustand“ – auch umgekehrt. Dieselbe Frage kommt so nur einmal. Die anderen Karten lernen jetzt genauso aus deinen Antworten.",
         "<b>Eigene Antworten (neu in 1.28):</b> Unter „Stand“ tippst du oben ins Feld <b>Suchen oder neu …</b> deine Antwort in deinen Worten (höchstens 60 Zeichen) und tippst darunter auf <b>„…“ als eigene Antwort anlegen</b>. Die Hausanalyse liest heraus, was gemeint ist – „war gar nicht so“ = stimmt nicht, „Handwerker bestellt“ = wartet auf Antwort, „passt so“ = nichts zu tun, „getauscht“ = erledigt – und zeigt dir das sofort an („… verstanden als …“). Jede eigene Antwort steht danach in allen Auswahlen mit ihrer Bedeutung dahinter (die letzten 40). <b>Versteht sie eine Antwort nicht</b>, steht der Befund auf „zu klären“, und im Persönlichen Assistenten fragt „Zu tun“ › „Zu entscheiden“ › „Hausanalyse: neue Antworten“ einmal, was sie bedeutet – das gilt dann für alle Befunde mit dieser Antwort und ändert sich dort auch wieder.",
         "<b>Aufgeklappter Befund klar gegliedert (neu in 1.28):</b> Ein offener Befund hat einen Rahmen, damit du siehst, wo der nächste beginnt. Innen trennen Linien drei Teile: oben die <b>Information</b> (Text, Kosten, Warum, Tipp, dazu Kopieren, Teilen, Als Aufgabe), dann <b>Deine Entscheidung</b> (Stand und das Notizfeld gehören zusammen: Die Notiz ist der Grund zu deinem Stand – sie steht am Befund und im Verlauf, Claude bekommt sie bei jeder Rückfrage mit, und bei „stimmt nicht“ merkt sich die Hausanalyse sie als das, was wirklich war), zuletzt <b>Frage an Claude</b>.",
+        "<b>Raumtemperatur prüft die Fensterkontakte (neu in 1.34):</b> Meldet ein Kontakt „offen“, schaut die Hausanalyse auf den Temperaturfühler im selben Raum. Wurde es erst mindestens 1 °C kälter und danach wieder 1 °C wärmer, heißt der Befund <b>„… vermutlich ist es wieder zu“</b> – mit der ungefähren Uhrzeit des Schließens, und Lüftungskosten zählen nur bis dahin (auch in „gestern offen“). Wurde es kälter und bleibt so, steht dabei, dass es wohl wirklich offen ist. Ändert sich kaum etwas, ist es gekippt oder zu – das lässt sich nicht entscheiden. Geprüft wird nur, wenn es draußen mindestens 6 °C kälter ist; die Temperaturen reichen 8 Tage zurück. Der Kontakt selbst wird dabei nie umgestellt. Welcher Fühler zu welchem Fenster gehört, steht zugeklappt im Bereich „Fenster & Lüften“; ändern unter Geräte & Dienste › peBs Hausanalyse Live › Konfigurieren › „Fenster und Temperaturfühler“.",
         "<b>Fensterkontakte genauer gelesen (neu in 1.28):</b> „Seit wann“ ein Fenster offen oder ein Kontakt nicht erreichbar ist, kommt jetzt aus dem Verlauf der letzten 36 Tage – vorher stand dort nach jedem Neustart von Home Assistant die Uhrzeit des Neustarts („mindestens“ heißt: schon länger, als der Verlauf reicht). Wechselte ein Kontakt beim letzten Schalten binnen Sekunden mehrmals zwischen offen und zu und blieb auf „offen“ stehen, heißt der Befund <b>„… meldet ‚offen‘ – vermutlich ist es zu“</b> und rechnet keine Lüftungskosten: So sieht ein geschlossenes Fenster aus, dessen Magnet an der Schaltgrenze sitzt.",
         "<b>Gute und schlechte Nachrichten (neu in 1.28):</b> Am Symbol jedes Befunds sitzt unten rechts ein kleiner Punkt. <b>Grün</b> = gute Nachricht (z. B. „Arbeitszahl über Durchschnitt“, „Heizkosten-Vergleich: niedrig“, weniger Strom als üblich) – der Betrag rechts steht dann ebenfalls grün. <b>Rot</b> = kostet Geld, stört oder verfälscht die Auswertung: alle Verbesserungen, Warnungen und Störungen, dazu Infos wie „Zählerstände springen“ oder „Leistung wird negativ gemessen“ – der Betrag steht rot. <b>Kleines blaues „i“</b> (seit 1.30, vorher ohne Punkt) = nur zur Kenntnis, weder gut noch schlecht. Die Farbe des Symbols selbst zeigt weiter die Stufe (blau Info, gelb Verbesserung, orange Warnung, rot Störung). Im Verlauf haben die Einträge denselben Punkt; Einträge von vor 1.28 bekommen ihn nach ihrer Stufe.",
         "<b>Datum in der Zeile (neu in 1.28):</b> Vor dem Titel steht, seit wann die Hausanalyse den Befund feststellt (z. B. „28.12.“, in einem anderen Jahr mit Jahreszahl). Aufgeklappt steht es genau: „Festgestellt seit Mo., 28.12.2026, 08:04 Uhr“ und – wenn sich die Zahlen im Text seither geändert haben – „dieser Stand seit …“. Geprüft wird jeder Befund bei jeder Analyse neu: stündlich, aktuelle Zustände (Fenster, Licht, Störungen) alle 5 Minuten; wann zuletzt, steht oben bei „Zuletzt aktualisiert“. Das Datum erscheint nach der ersten Analyse mit Version 1.28.",
@@ -3479,6 +3480,9 @@
           html += this._copVorlaufHtml(extra.cop_vorlauf);
         }
         if (b.key === "waermepumpe" && extra.cop_verlauf) html += this._copVerlaufHtml(extra.cop_verlauf);
+        if (b.key === "fenster" && Array.isArray(extra.fenster_fuehler) && extra.fenster_fuehler.length) {
+          html += this._fensterFuehlerHtml(extra.fenster_fuehler);
+        }
         if (b.key === "geraete") {
           const daten = Array.isArray(extra.geraete_daten) ? extra.geraete_daten : [];
           const aus = Array.isArray(extra.geraete_ausgeblendet) ? extra.geraete_ausgeblendet : [];
@@ -3614,6 +3618,20 @@
 
     /** Effizienz der Wärmepumpe je 5-K-Stufe Vorlauf (Heizbetrieb), relativ zur häufigsten Stufe. Absolute Arbeitszahlen
      *  zeigt die Tabelle bewusst nicht: Durchfluss × Spreizung ist nur eine Schätzung, das Verhältnis der Stufen bleibt aber gültig. */
+    _fensterFuehlerHtml(liste) {
+      let html = `<details class="hilfe" data-k="fenster_fuehler"${this._istOffen("fenster_fuehler", false) ? " open" : ""}>`
+        + `<summary>Welcher Temperaturfühler gehört zu welchem Fenster?</summary>`
+        + `<table><tr><th>Fenster</th><th>Fühler</th><th>jetzt</th></tr>`;
+      for (const z of liste) {
+        const art = [z.raum, z.art === "heizkoerper" ? "am Heizkörper, gröber" : "", z.wahl === "hand" ? "von dir gewählt" : "",
+          z.erreichbar === false ? "Kontakt nicht erreichbar" : ""].filter(Boolean).join(" · ");
+        html += `<tr><td>${esc(z.fenster)}${art ? `<div class="quelle">${esc(art)}</div>` : ""}</td><td>${esc(z.fuehler || "keiner")}</td>`
+          + `<td>${z.temp === null || z.temp === undefined ? "–" : `${zahlDe(z.temp, 1)} °C`}</td></tr>`;
+      }
+      return `${html}</table><div class="quelle">Ändern: Einstellungen › Geräte &amp; Dienste › peBs Hausanalyse Live › Konfigurieren › `
+        + `„Fenster und Temperaturfühler“.</div></details>`;
+    }
+
     _copVorlaufHtml(e) {
       const fmt = (x, n = 1) => (x === null || x === undefined ? "–" : Number(x).toLocaleString("de-DE", { maximumFractionDigits: n, minimumFractionDigits: n }));
       let html = `<table><tr><th>Vorlauf</th><th>Heizbetrieb</th><th>Effizienz</th></tr>`;

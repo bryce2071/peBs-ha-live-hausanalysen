@@ -33,6 +33,7 @@
           "mobilitaet": "Wallbox und E-Auto",
           "geraete": "Haushaltsgeräte und Licht",
           "messung": "Heizkörper-Messung",
+          "fensterfuehler": "Fenster und Temperaturfühler",
           "erkennen": "Leere Felder automatisch erkennen"
         }
       },
@@ -219,6 +220,10 @@
           "test_heizkoerper": "Leer lassen = der Flur/Eingang aus „Heizkörper ohne Thermostat“.",
           "test_temperatur": "Darauf stehen die Funk-Thermostate der gemessenen Heizkörper, damit die Ventile offen sind. Danach wird alles zurückgestellt."
         }
+      },
+      "fensterfuehler": {
+        "title": "Fenster und Temperaturfühler",
+        "description": "Welcher Fühler misst im Raum mit diesem Fenster? Vorausgewählt ist der Raumfühler im selben Raum, sonst der Fühler im Thermostat. Die Hausanalyse prüft damit, ob ein Fenster wirklich offen ist. Leer = für dieses Fenster nicht prüfen. Neue Fenster kommen unter „Räume und Heizkörper“ dazu."
       }
     }
   },
