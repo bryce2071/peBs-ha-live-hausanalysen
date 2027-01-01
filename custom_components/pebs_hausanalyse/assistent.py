@@ -1,0 +1,190 @@
+"""Befunde „zu prüfen“ und Claudes Vorschläge für „Zu entscheiden“ im peBs Assistenten (ab 1.27.0).
+
+Wunsch des Nutzers vom 31.12.2026/1.1.2027: Fragen und Entscheidungen stehen nur noch im Persönlichen Berater (peBs
+Assistent). Diese Integration liefert über ``assistent_offen`` zwei Gruppen und nimmt die Antwort über
+``assistent_entscheiden`` an:
+
+- ``befunde``: die Befunde, die als „zu prüfen“ zählen (Stufe „Bitte prüfen“ oder „Störung“ – auch die eigentliche
+  Stufe eines schon beantworteten Befunds, ``antwort.stufe_vorher``).
+- ``vorschlaege``: Vorschläge aus Claudes Antworten auf Rückfragen, die noch nicht übernommen oder abgelehnt sind.
+
+Regel „jedes Thema nur einmal“ (Nutzer, 1.1.2027): Ein Vorschlag zu einem Befund, der in ``befunde`` offen steht, ist
+dort eine zusätzliche Antwort („Claudes Vorschlag: …“) und steht nicht noch einmal unter ``vorschlaege``; ist der
+Befund schon beantwortet, entfällt der Vorschlag ganz. Gerätedaten (Typenschild …) bleiben in der Karte.
+
+Reine Logik ohne Home Assistant (testbar mit ``python -m pytest tests``). Vorlage: peBs Strom & Wasser 2.3.0.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .analyse import hinweise as hs
+
+GRUPPE_BEFUNDE = "befunde"
+GRUPPE_VORSCHLAEGE = "vorschlaege"
+FORM_ZUSTAND = ("zu_pruefen", "zu_klaeren", "wartet", "spaeter", "abgelehnt", "ignoriert")
+ZAEHLT = ("warnung", "alarm")
+STUFE_NAME = {"warnung": "Bitte prüfen", "alarm": "Störung"}
+
+AKTION_ERLEDIGT = {"key": "erledigt", "name": "Erledigt", "icon": "mdi:check", "haupt": True}
+AKTION_NICHTS = {"key": "hat_sich_erledigt", "name": "Nichts zu tun", "icon": "mdi:check-circle-outline"}
+AKTION_ANDERS = {"key": "anders", "name": "Anders beantworten …", "icon": "mdi:dots-horizontal", "formular": True}
+AKTION_OFFEN = {"key": "offen", "name": "Wieder öffnen", "icon": "mdi:restore"}
+
+
+def _datum(iso: Any) -> str:
+    t = str(iso or "")[:10].split("-")
+    return f"{t[2]}.{t[1]}.{t[0]}" if len(t) == 3 else str(iso or "")
+
+
+def _felder(st: str, spaeter: str, notiz: str) -> list[dict[str, Any]]:
+    return [
+        {"key": "zustand", "name": "Stand", "typ": "auswahl", "pflicht": True,
+         "wert": st if st in FORM_ZUSTAND else "zu_pruefen",
+         "optionen": [{"wert": z, "name": hs.STATUS_TEXT.get(z, z)} for z in FORM_ZUSTAND]},
+        {"key": "wieder_am", "name": "Später: wieder zeigen am", "typ": "datum", "wert": spaeter,
+         "hinweis": f"Nur bei „später“. Leer lassen = in {hs.SPAETER_STANDARD_TAGE} Tagen."},
+        {"key": "notiz", "name": "Grund oder Notiz", "typ": "text", "wert": notiz},
+    ]
+
+
+def eigentliche_stufe(b: dict[str, Any]) -> str:
+    a = b.get("antwort") if isinstance(b.get("antwort"), dict) else {}
+    return str(a.get("stufe_vorher") or b.get("stufe") or "")
+
+
+def vorschlag_id(auftrag: Any, nr: int) -> str:
+    return f"{auftrag}:{nr}"
+
+
+def offene_vorschlaege(auftraege: list[dict[str, Any]] | None) -> list[tuple[dict[str, Any], int, dict[str, Any]]]:
+    """(Rückfrage, Nummer, Vorschlag) für alle Vorschläge, die weder übernommen noch abgelehnt sind."""
+    aus = []
+    for a in auftraege or []:
+        if not a.get("antwort"):
+            continue
+        for nr, v in enumerate(a.get("vorschlaege") or []):
+            if isinstance(v, dict) and not v.get("uebernommen") and not v.get("abgelehnt"):
+                aus.append((a, nr, v))
+    return aus
+
+
+def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
+                   vorschlaege: list[tuple[dict[str, Any], int, dict[str, Any]]]) -> tuple[dict[str, Any], bool]:
+    """Ein Befund als Eintrag – (eintrag, offen). ``vorschlaege``: Claudes offene Vorschläge zu diesem Befund."""
+    a = b.get("antwort") if isinstance(b.get("antwort"), dict) else {}
+    st = str(a.get("status") or "offen")
+    offen = bool(a.get("offen", True)) if a else True
+    unter = [STUFE_NAME.get(eigentliche_stufe(b), ""), bereich_name, str(b.get("kosten_kurz") or "")]
+    if a.get("besteht"):
+        unter.append("besteht weiterhin")
+    if st != "offen":
+        unter.append(hs.STATUS_TEXT.get(st, st) + (f" bis {_datum(a.get('spaeter'))}" if st == "spaeter" else ""))
+    text = [str(b.get("text") or "").strip(), str(b.get("kosten") or "").strip(),
+            f"Warum: {b['warum']}" if b.get("warum") else "", f"Tipp: {b['tipp']}" if b.get("tipp") else "",
+            f"Notiz: {a['notiz']}" if a.get("notiz") else ""]
+    e: dict[str, Any] = {"id": str(b["id"]), "datum": str(b.get("seit") or heute)[:10],
+                         "titel": str(b.get("titel") or ""), "unter": " · ".join(x for x in unter if x),
+                         "hinweis": "\n".join(x for x in text if x)}
+    if not offen:
+        e["aktionen"] = [dict(AKTION_OFFEN)]
+        return e, offen
+    akt = [dict(AKTION_ERLEDIGT), dict(AKTION_NICHTS)]
+    for auftrag, nr, v in vorschlaege:
+        akt.append({"key": f"vorschlag:{vorschlag_id(auftrag.get('id'), nr)}", "icon": "mdi:lightbulb-on-outline",
+                    "name": f"Claudes Vorschlag: {str(v.get('text') or '')[:120]}"})
+    akt.append(dict(AKTION_ANDERS))
+    e["aktionen"] = akt
+    e["felder"] = _felder(st, str(a.get("spaeter") or ""), str(a.get("notiz") or ""))
+    return e, offen
+
+
+def befund_antwort(aktion: str, werte: dict[str, Any] | None) -> dict[str, Any]:
+    """Aktion → {antwort, spaeter, notiz} für ``async_beantworten`` – ValueError mit Text für den Nutzer."""
+    werte = werte or {}
+    if aktion in ("erledigt", "hat_sich_erledigt", "offen"):
+        return {"antwort": aktion, "spaeter": None, "notiz": None}
+    if aktion != "anders":
+        raise ValueError(f"Unbekannte Aktion „{aktion}“.")
+    zustand = str(werte.get("zustand") or "").strip()
+    if zustand not in FORM_ZUSTAND:
+        raise ValueError("Bitte einen Stand wählen.")
+    spaeter = str(werte.get("wieder_am") or "").strip()[:10] or None
+    return {"antwort": zustand, "spaeter": spaeter if zustand == "spaeter" else None,
+            "notiz": str(werte.get("notiz") or "").strip() or None}
+
+
+def vorschlag_eintrag(auftrag: dict[str, Any], nr: int, v: dict[str, Any], heute: str) -> dict[str, Any]:
+    frage = str(auftrag.get("text") or "").strip()
+    antwort = str(auftrag.get("antwort") or "").strip()
+    return {
+        "id": vorschlag_id(auftrag.get("id"), nr), "datum": str(auftrag.get("beendet") or heute)[:10],
+        "titel": str(v.get("text") or "Vorschlag von Claude"), "unter": "Vorschlag von Claude",
+        "hinweis": "\n".join(x for x in (f"Deine Frage: {frage[:300]}" if frage else "",
+                                         f"Claude: {antwort[:900]}{'…' if len(antwort) > 900 else ''}" if antwort else "",
+                                         f"Dazu: {v['notiz']}" if v.get("notiz") else "") if x),
+        "aktionen": [{"key": "uebernehmen", "name": "Übernehmen", "icon": "mdi:check", "haupt": True},
+                     {"key": "nicht", "name": "Nicht übernehmen", "icon": "mdi:close"}],
+    }
+
+
+def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | None,
+            auftraege: list[dict[str, Any]] | None, heute: str, mit_verworfen: bool = False) -> list[dict[str, Any]]:
+    bereiche = bereiche or {}
+    vorschl = offene_vorschlaege(auftraege)
+    je_befund: dict[str, list] = {}
+    for x in vorschl:
+        if x[2].get("art") in ("befund", "ausblenden"):
+            je_befund.setdefault(str(x[2].get("befund")), []).append(x)
+    offen_b: list[dict[str, Any]] = []
+    zu_b: list[dict[str, Any]] = []
+    im_berater: dict[str, bool] = {}
+    gesehen: set[str] = set()
+    for b in sorted(befunde or [], key=lambda x: 0 if eigentliche_stufe(x) == "alarm" else 1):
+        bid = str(b.get("id") or "")
+        if not bid or bid in gesehen or eigentliche_stufe(b) not in ZAEHLT:
+            continue
+        gesehen.add(bid)
+        name = str((bereiche.get(b.get("bereich")) or {}).get("titel") or b.get("bereich") or "")
+        e, offen = befund_eintrag(b, name, heute, je_befund.get(bid) or [])
+        im_berater[bid] = offen
+        (offen_b if offen else zu_b).append(e)
+    # Vorschläge: zu einem Befund aus der Gruppe oben nicht noch einmal (offen = Antwort am Befund, zu = entfällt)
+    vor = [vorschlag_eintrag(a, nr, v, heute) for a, nr, v in vorschl
+           if not (v.get("art") in ("befund", "ausblenden") and str(v.get("befund")) in im_berater)]
+    return [
+        {"key": GRUPPE_BEFUNDE, "titel": "Hausanalyse: zu prüfen", "icon": "mdi:home-search-outline",
+         "text": "Störungen und Warnungen aus peBs Hausanalyse Live – dieselben, die links bei „Haus“ als Zahl stehen.\n"
+                 "„Erledigt“ und „Nichts zu tun“ schließen ab; „Anders beantworten …“ bietet zu prüfen, zu klären, "
+                 "wartet auf Antwort, später, nein – mache ich nicht und ignoriert, dazu Grund oder Notiz.\n"
+                 "Hat Claude zu einem Befund etwas vorgeschlagen, steht es hier als zusätzliche Antwort.\n"
+                 "„Erledigt“ gilt eine Weile – besteht das Problem danach noch, steht der Befund wieder da.\n"
+                 "Messwerte und Einzelheiten zeigt weiter die Karte.",
+         "leer": "Nichts zu prüfen.", "eintraege": offen_b, "verworfen": zu_b if mit_verworfen else []},
+        {"key": GRUPPE_VORSCHLAEGE, "titel": "Hausanalyse: Vorschläge von Claude", "icon": "mdi:lightbulb-on-outline",
+         "text": "Vorschläge aus Claudes Antworten auf deine Rückfragen: Gerätedaten, Einstellungen, Befunde.\n"
+                 "„Übernehmen“ trägt den Vorschlag ein; „Nicht übernehmen“ lässt alles, wie es ist.",
+         "leer": "Keine offenen Vorschläge.", "eintraege": vor, "verworfen": []},
+    ]
+
+
+def vorschlag_ziele(befunde: list[dict[str, Any]] | None,
+                    auftraege: list[dict[str, Any]] | None) -> dict[str, dict[str, str] | None]:
+    """Wohin die Karte von einem offenen Vorschlag springt: {Vorschlag-Kennung: {gruppe, id}} – None = entfällt (der
+    Befund dazu ist schon beantwortet). Dieselbe Regel wie in ``gruppen``."""
+    stand: dict[str, bool] = {}
+    for b in befunde or []:
+        bid = str(b.get("id") or "")
+        if bid and bid not in stand and eigentliche_stufe(b) in ZAEHLT:
+            a = b.get("antwort") if isinstance(b.get("antwort"), dict) else {}
+            stand[bid] = bool(a.get("offen", True)) if a else True
+    aus: dict[str, dict[str, str] | None] = {}
+    for a, nr, v in offene_vorschlaege(auftraege):
+        vid = vorschlag_id(a.get("id"), nr)
+        bid = str(v.get("befund")) if v.get("art") in ("befund", "ausblenden") else ""
+        if bid in stand:
+            aus[vid] = {"gruppe": GRUPPE_BEFUNDE, "id": bid} if stand[bid] else None
+        else:
+            aus[vid] = {"gruppe": GRUPPE_VORSCHLAEGE, "id": vid}
+    return aus

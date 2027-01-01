@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.26.0";
+  const VERSION = "1.27.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -3256,6 +3256,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Fragezeichen und Zahnrad (neu in 1.26):</b> „So funktioniert's“ und „Wichtig zu wissen“ stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte. Das <b>Zahnrad</b> daneben öffnet die Schalter „Im Menü mitzählen“; eigene Einstellungen hat diese Karte nicht – welche Zähler und Sensoren genutzt werden, steht weiter unter Einstellungen → Geräte &amp; Dienste. Beide Bereiche schließt du oben oder unten an der farbigen Zeile.",
         "<b>Kleines Fragezeichen am Kasten (neu in 1.26):</b> Die Erklärung zu „Rückfragen an Claude“ und zur Heizkörper-Messung steht direkt dort – hinter dem kleinen grünen Fragezeichen rechts in der Überschrift des Kastens. Tippen öffnet sie grün umrandet (ein zugeklappter Kasten klappt dabei mit auf), ein zweiter Tipp oder „Zuklappen“ schließt sie.",
         "<b>Auf- und Zuklappen (neu in 1.26):</b> Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite. Ist sie offen, steht an ihrem Ende die Zeile „Zuklappen“.",
@@ -3284,6 +3285,7 @@
 
     _hilfeBefunde() {
       return this._hilfe("befunde", "So funktioniert's", [
+        "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Orange Zahlen (neu in 1.20):</b> Die Zahl links bei „Haus“ sind die Störungen und Warnungen. Oben steht, auf welche Bereiche sie sich verteilt („… zu prüfen = …“) – antippen öffnet den Bereich. Dort steht dieselbe Zahl neben dem Namen, der Bereich ist farbig hinterlegt, und die einzelnen Befunde, die zählen, haben einen farbigen Rahmen. Verbesserungen und Infos zählen nicht mit.",
         "<b>Dazu in anderen Integrationen</b> (neu in 1.19): Unter jedem Befund steht zugeklappt, welche Aufgabe und welche Claude-Frage daraus entstanden ist und wie weit sie ist. Dein Stand hier („erledigt“, „nichts zu tun“) hakt die Aufgabe in peBs Familienaufgaben mit ab.",
         "Jeder Befund hat eine Stufe – Info (blaues Symbol), Verbesserung (gelb), Warnung (orange, bitte prüfen) oder Störung (rot) – und sagt, was ist, was es kostet oder sparen würde, warum es so ist und was du tun kannst.",
@@ -3591,6 +3593,26 @@
         + PebsVerbund.html(this, { herkunft: DOMAIN, id, schluessel: PebsWeitergeben.schluessel({ quelle: HERKUNFT, id }) });
     }
 
+    /* ab 1.27.0: Befunde „zu prüfen“ und Claudes Vorschläge werden im peBs Assistenten („Persönlicher Assistent“) unter
+       „Zu entscheiden“ beantwortet – hier bleibt der Befund mit allen Einzelheiten, statt Kreis, „Stand“ und Notiz steht
+       „Im Berater entscheiden“ mit Sprung direkt zum Eintrag. Ohne Assistent (nicht eingerichtet oder älter als 1.114)
+       bleibt die bisherige Bedienung; Befunde, die nicht als „zu prüfen“ zählen, beantwortest du weiter hier. */
+    _imBerater() {
+      const pa = (typeof window !== "undefined" ? window : globalThis).pebsAssistent;
+      return !!(pa && pa.oeffnen && pa.da && pa.da(this._hass) && this._hass && this._hass.services && this._hass.services[DOMAIN] && this._hass.services[DOMAIN].assistent_entscheiden);
+    }
+
+    async _zumBerater(gruppe, id) {
+      const pa = (typeof window !== "undefined" ? window : globalThis).pebsAssistent;
+      const ok = pa && pa.oeffnen && await pa.oeffnen(this._hass, { ansicht: "entscheiden", ziel: DOMAIN, gruppe, eintrag: id,
+        zurueck: location.pathname + location.search, zurueckText: "Zurück zur Hausanalyse", herkunft: HERKUNFT });
+      if (!ok) this._hMeldung("Der peBs Assistent ist gerade nicht erreichbar.");
+    }
+
+    _beraterKnopf(gruppe, id, offen = true) {
+      return `<button data-aktion="berater" data-gruppe="${esc(gruppe)}" data-id="${esc(id)}"><ha-icon icon="mdi:account-tie-voice-outline"></ha-icon>${offen ? "Im Berater entscheiden" : "Im Berater ansehen"}</button>`;
+    }
+
     _befundHtml(f) {
       const k = `f|${f.id}`;
       const offen = this._istOffen(k, false);
@@ -3604,7 +3626,8 @@
       const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const id = esc(f.id);
       const entwurf = this._entwuerfe.has(f.id) ? this._entwuerfe.get(f.id) : (s.notiz || "");
-      const haken = `<button class="h-haken${zu ? " an" : ""}${ohneTun ? " ohne-tun" : ""}" data-aktion="h-haken" data-id="${id}" data-wert="${zu ? "offen" : "erledigt"}" `
+      const imBerater = this._imBerater() && (zaehlt || s.stufe_vorher === "warnung" || s.stufe_vorher === "alarm"); // ab 1.27.0
+      const haken = imBerater ? "" : `<button class="h-haken${zu ? " an" : ""}${ohneTun ? " ohne-tun" : ""}" data-aktion="h-haken" data-id="${id}" data-wert="${zu ? "offen" : "erledigt"}" `
         + `data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="${zu ? `Wieder öffnen (jetzt „${esc(STATUS_NAME[st] || st)}“)` : "Erledigt"}" `
         + `aria-label="${zu ? "Wieder öffnen" : "Als erledigt abhaken"}"><ha-icon icon="${zu ? ohneTun || "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon></button>`;
       return `<details class="befund${zaehlt ? " zaehlt" : ""}${zu ? " zu" : ""}${ohneTun ? " ohne-tun" : ""}${zurueck ? " zurueck" : ""}" style="--f:${farbe}"${offen ? " open" : ""} data-k="${esc(k)}"><summary>`
@@ -3616,14 +3639,14 @@
         + this._hChips(s)
         + (f.kosten_kurz ? `<span class="euro">${esc(f.kosten_kurz)}</span>` : "")
         + `</summary><div class="koerper">${this._befundKoerper(f)}${this._befundWg(f)}`
-        + `<div class="antwort"><div class="h-wahl"><span class="lbl">Stand:</span>`
+        + (imBerater ? `<div class="antwort"><div class="knoepfe klein">${this._beraterKnopf("befunde", f.id, !zu && !zurueck)}</div></div>` : `<div class="antwort"><div class="h-wahl"><span class="lbl">Stand:</span>`
         + `<select class="st-wahl st-${esc(st)}" data-hinweis="${id}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="Stand ändern" aria-label="Stand von „${esc(f.titel)}“">${statusWahl(st, s.spaeter)}</select>`
         + (zurueck ? `<button class="h-link" data-aktion="h-zurueckholen" data-id="${id}" data-spaeter="${esc(s.spaeter)}">jetzt zurückholen</button>` : "")
         + `</div>`
         + (this._hSpaeterAuf && this._hSpaeterAuf.id === f.id ? this._hSpaeterHtml(f.id) : "")
         + `<textarea rows="2" data-entwurf="${id}" `
         + `placeholder="Grund oder Notiz (optional) – z. B. warum nichts zu tun ist oder was du geändert hast">${esc(entwurf)}</textarea>`
-        + `<div class="knoepfe klein"><button data-aktion="h-notiz" data-id="${id}"><ha-icon icon="mdi:note-edit-outline"></ha-icon>Notiz speichern</button></div></div>`
+        + `<div class="knoepfe klein"><button data-aktion="h-notiz" data-id="${id}"><ha-icon icon="mdi:note-edit-outline"></ha-icon>Notiz speichern</button></div></div>`)
         + this._auftraegeHtml({ art: "befund", id: f.id })
         + this._frageDetails({ art: "befund", id: f.id })
         + `</div></details>`;
@@ -4042,6 +4065,11 @@
         const quellen = (x.quellen || []).map((q) => this._quelleLink(q)).join(" · ");
         const vorschlaege = (x.vorschlaege || []).map((v, i) => `<div class="vorschlag"><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon><div><div>${esc(v.text)}</div>`
           + (v.uebernommen ? `<div class="klein gruen">übernommen ${esc(zeitText(v.uebernommen))}</div>`
+            : v.abgelehnt ? `<div class="klein">nicht übernommen ${esc(zeitText(v.abgelehnt))}</div>`
+            : this._imBerater() ? (() => { // ab 1.27.0: entschieden wird im Berater
+              const ziel = ((this._rf && this._rf.berater) || {})[`${x.id}:${i}`];
+              return ziel === null ? `<div class="klein">Der Befund dazu ist schon beantwortet.</div>` : `<div class="knoepfe klein">${this._beraterKnopf(ziel ? ziel.gruppe : "vorschlaege", ziel ? ziel.id : `${x.id}:${i}`)}</div>`;
+            })()
             : `<div class="knoepfe klein"><button data-aktion="rf_uebernehmen" data-auftrag="${esc(x.id)}" data-nr="${i}"><ha-icon icon="mdi:check"></ha-icon>Übernehmen</button></div>`)
           + `</div></div>`).join("");
         const aufgaben = (x.aufgaben || []).map((t) => `<div class="klein a-aufgabe"><ha-icon icon="mdi:clipboard-check-outline"></ha-icon>`
@@ -4688,6 +4716,7 @@
           ev.preventDefault();
           ev.stopPropagation();
           const aktion = el.dataset.aktion;
+          if (aktion === "berater") { await this._zumBerater(el.dataset.gruppe, el.dataset.id); return; } // ab 1.27.0
           if (aktion.startsWith("rf_")) {
             await this._rfAktion(el, aktion);
             return;

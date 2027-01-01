@@ -540,6 +540,42 @@
           "description": "This many rows (1–1000, default 500); more: the newest."
         }
       }
+    },
+    "assistent_offen": {
+      "name": "Open decisions (for peBs Assistent)",
+      "description": "Returns the findings to check and Claude's open suggestions for the decisions list in peBs Assistent.",
+      "fields": {
+        "mit_verworfen": {
+          "name": "Include closed",
+          "description": "Also return findings that were already answered."
+        }
+      }
+    },
+    "assistent_entscheiden": {
+      "name": "Save decision (for peBs Assistent)",
+      "description": "Called by peBs Assistent when you answer a finding or accept a suggestion there.",
+      "fields": {
+        "gruppe": {
+          "name": "Group",
+          "description": "befunde or vorschlaege."
+        },
+        "id": {
+          "name": "ID",
+          "description": "ID of the entry."
+        },
+        "aktion": {
+          "name": "Action",
+          "description": "The chosen action."
+        },
+        "werte": {
+          "name": "Values",
+          "description": "Values from the form."
+        },
+        "trotzdem": {
+          "name": "Anyway",
+          "description": "No effect."
+        }
+      }
     }
   }
 }

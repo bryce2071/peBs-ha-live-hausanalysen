@@ -568,6 +568,42 @@
           "description": "So viele Zeilen (1–1000, Standard 500); mehr: die neuesten."
         }
       }
+    },
+    "assistent_offen": {
+      "name": "Offene Entscheidungen (für den peBs Assistenten)",
+      "description": "Liefert die Befunde „zu prüfen“ und Claudes offene Vorschläge für „Zu entscheiden“ im peBs Assistenten.",
+      "fields": {
+        "mit_verworfen": {
+          "name": "Mit abgeschlossenen",
+          "description": "Auch beantwortete und zurückgestellte Befunde mitliefern (zum Wieder-Öffnen)."
+        }
+      }
+    },
+    "assistent_entscheiden": {
+      "name": "Entscheidung speichern (für den peBs Assistenten)",
+      "description": "Ruft der peBs Assistent auf, wenn du dort einen Befund beantwortest oder einen Vorschlag übernimmst.",
+      "fields": {
+        "gruppe": {
+          "name": "Bereich",
+          "description": "befunde oder vorschlaege."
+        },
+        "id": {
+          "name": "Kennung",
+          "description": "Kennung des Befunds oder Vorschlags."
+        },
+        "aktion": {
+          "name": "Aktion",
+          "description": "erledigt, hat_sich_erledigt, anders, offen, vorschlag:<Kennung> – bei Vorschlägen uebernehmen oder nicht."
+        },
+        "werte": {
+          "name": "Werte",
+          "description": "Angaben aus dem Formular (zustand, wieder_am, notiz)."
+        },
+        "trotzdem": {
+          "name": "Trotzdem",
+          "description": "Ohne Wirkung, vom Assistenten mitgeschickt."
+        }
+      }
     }
   }
 }

@@ -439,3 +439,22 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   fast leere Karte): Zeile nur an der Hauptkarte, beide Abschnitte, kleine Fragezeichen öffnen und bleiben nach dem
   Neuzeichnen offen, Handy-Breite ohne Querrollen. Nicht geprüft: Karte mit Befunden und Bereichen im Bild (Abstand des
   Doppelpfeils in den Befund-Zeilen), `nur_messtemperatur`, echtes Home Assistant.
+
+## Entscheiden im peBs Assistenten (ab 1.27.0)
+
+- Wunsch des Nutzers (31.12.2026/1.1.2027): Fragen und Entscheidungen stehen nur noch im Persönlichen Assistenten
+  (peBs Assistent ab 1.114.0, „Zu entscheiden“). Aus dieser Integration: die Befunde, die als „zu prüfen“ zählen
+  (Stufe warnung/alarm, auch `antwort.stufe_vorher`), und Claudes Vorschläge unter seinen Antworten („Übernehmen“).
+  Es bleiben in der Karte (vom Nutzer so entschieden): Gerätedaten/Typenschild; dazu Rückfragen stellen, die Messung
+  und Befunde der Stufen info/hinweis (die zählen nicht als „zu prüfen“).
+- Regel „jedes Thema nur einmal“ (Nutzer, 1.1.2027): Ein Vorschlag (Art befund/ausblenden) zu einem Befund, der in der
+  Gruppe `befunde` offen steht, ist dort die Aktion `vorschlag:<Rückfrage>:<Nr>`; ist der Befund schon beantwortet,
+  entfällt er; alle anderen stehen in der Gruppe `vorschlaege` (Aktionen `uebernehmen`, `nicht`). Dieselbe Regel für
+  die Karte: `assistent.vorschlag_ziele` → Feld `berater` in der Antwort des Dienstes `rueckfragen`.
+- „Nicht übernehmen“: `auftrag` mit aktion `vorschlag_ablehnen` (nur aus dem Assistenten) setzt `abgelehnt` am
+  Vorschlag; die Karte zeigt dann „nicht übernommen …“.
+- Logik: `assistent.py` (ohne Home Assistant, Test `tests/test_assistent.py`); Dienste `assistent_offen` /
+  `assistent_entscheiden`; gespeichert wird über `async_beantworten` bzw. `rueckfragen.async_auftrag` wie aus der Karte.
+- Karte: `_imBerater()`, `_zumBerater`, `_beraterKnopf`; `_befundHtml` lässt mit Assistent bei zählenden Befunden Kreis,
+  „Stand“ und Notiz weg. `tests/karte_test.js` läuft ohne Assistent (alte Bedienung). In der Karte erklärt unter
+  „Wichtig zu wissen“ und „So funktioniert's“.

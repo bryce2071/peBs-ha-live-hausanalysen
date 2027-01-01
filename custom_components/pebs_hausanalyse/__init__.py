@@ -36,6 +36,8 @@ from .const import (
     AUFTRAG_AKTIONEN,
     DIENST_ANALYSIEREN,
     DIENST_ANTWORT,
+    DIENST_ASSISTENT_ENTSCHEIDEN,
+    DIENST_ASSISTENT_OFFEN,
     DIENST_AUFTRAG,
     DIENST_AUFTRAG_SPEICHERN,
     DIENST_AUSBLENDEN,
@@ -165,6 +167,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _verlauf(call: ServiceCall) -> ServiceResponse:
         return _analyse(hass).verlauf(call.data.get("tage", 14), call.data.get("bereich"), bool(call.data.get("nur_beendet")))
 
+    async def _assistent_offen(call: ServiceCall) -> ServiceResponse:
+        return _analyse(hass).assistent_offen(bool(call.data.get("mit_verworfen")))
+
+    async def _assistent_entscheiden(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        return await _analyse(hass).async_assistent_entscheiden(d["gruppe"], d["id"], d["aktion"], d.get("werte"))
+
     async def _auftrag(call: ServiceCall) -> ServiceResponse:
         return await _analyse(hass).rueckfragen.async_auftrag(dict(call.data))
 
@@ -193,6 +202,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.services.async_register(DOMAIN, DIENST_AUFTRAG, _auftrag, schema=SCHEMA_AUFTRAG,
                                  supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, DIENST_RUECKFRAGEN, _rueckfragen, supports_response=SupportsResponse.ONLY)
+    # ab 1.27.0: „zu prüfen“ und Claudes Vorschläge stehen im peBs Assistenten unter „Zu entscheiden“
+    hass.services.async_register(
+        DOMAIN, DIENST_ASSISTENT_OFFEN, _assistent_offen,
+        schema=vol.Schema({vol.Optional("mit_verworfen", default=False): cv.boolean}, extra=vol.REMOVE_EXTRA),
+        supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, DIENST_ASSISTENT_ENTSCHEIDEN, _assistent_entscheiden, schema=vol.Schema({
+        vol.Required("gruppe"): cv.string,
+        vol.Required("id"): cv.string,
+        vol.Required("aktion"): cv.string,
+        vol.Optional("werte"): vol.Any(None, dict),
+        vol.Optional("trotzdem", default=False): cv.boolean,
+    }, extra=vol.REMOVE_EXTRA), supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, DIENST_OFFENE_AUFTRAEGE, _offene_auftraege, schema=SCHEMA_OFFENE_AUFTRAEGE,
                                  supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, DIENST_AUFTRAG_SPEICHERN, _auftrag_speichern, schema=SCHEMA_AUFTRAG_SPEICHERN,

@@ -32,6 +32,7 @@ from homeassistant.helpers.event import async_track_point_in_time, async_track_s
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import assistent
 from . import rueckfragen
 from .analyse import hinweise
 from .analyse import verlauf as befund_verlauf
@@ -466,6 +467,15 @@ class Rueckfragen:
             return {"ok": True}
         elif aktion == "uebernehmen":
             return await self._uebernehmen(a, daten.get("vorschlag"), jetzt)
+        elif aktion == "vorschlag_ablehnen":  # ab 1.27.0: „Nicht übernehmen“ aus dem peBs Assistenten
+            try:
+                v = (a.get("vorschlaege") or [])[int(daten.get("vorschlag"))]
+            except (TypeError, ValueError, IndexError) as err:
+                raise ServiceValidationError("Unbekannter Vorschlag.") from err
+            if v.get("uebernommen"):
+                raise ServiceValidationError("Der Vorschlag ist schon übernommen.")
+            v["abgelehnt"] = iso(jetzt)
+            a["gelesen"] = a.get("gelesen") or iso(jetzt)
         elif aktion == "erledigt_zurueck":  # ab 1.23.0: von Claude abgehakten Befund wieder öffnen
             erg = await self._erledigt_zurueck(a, jetzt)
             self._geaendert()
@@ -569,6 +579,8 @@ class Rueckfragen:
         """Alles für die Karte (Antwort des Dienstes ``rueckfragen``)."""
         return {
             "auftraege": [dict(a) for a in self.liste],
+            # ab 1.27.0: wohin „Im Berater entscheiden“ an einem offenen Vorschlag springt (None = entfällt)
+            "berater": assistent.vorschlag_ziele(self.a.alle_befunde, self.liste),
             "assistent": self.assistent(),
             "uhrzeiten": dict(AUFTRAG_UHRZEITEN),
             "stunden": list(AUFTRAG_STUNDEN),

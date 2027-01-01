@@ -8,7 +8,7 @@ from typing import Any
 DOMAIN = "pebs_hausanalyse"
 NAME = "peBs Hausanalyse Live"
 GERAET = "Hausanalyse Live"
-VERSION = "1.26.0"
+VERSION = "1.27.0"
 REPO = "https://github.com/bryce2071/peBs-ha-live-hausanalysen"
 
 # Karte (wird von der Integration ausgeliefert und auf allen Dashboards geladen)
@@ -34,6 +34,8 @@ DIENST_AUSBLENDEN = "befund_ausblenden"
 DIENST_ERGEBNIS = "ergebnis"
 DIENST_VERLAUF = "verlauf"
 DIENST_ANTWORT = "befund_beantworten"
+DIENST_ASSISTENT_OFFEN = "assistent_offen"  # ab 1.27.0: „zu prüfen“ und Claudes Vorschläge für „Zu entscheiden“
+DIENST_ASSISTENT_ENTSCHEIDEN = "assistent_entscheiden"  # ab 1.27.0: Antwort aus dem peBs Assistenten
 # Antworten auf Befunde – ab 1.24.0 die Zustände von „Zu tun“ im peBs Assistenten (analyse/hinweise.py), „notiz“ ändert
 # nur die Notiz; die Werte bis 1.23 (gewollt = nichts zu tun, geaendert = erledigt, zuruecksetzen = offen) gelten weiter
 ANTWORTEN = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "spaeter", "erledigt", "hat_sich_erledigt", "abgelehnt",

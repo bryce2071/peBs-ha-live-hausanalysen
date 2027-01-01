@@ -19,6 +19,7 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import assistent as assi
 from . import datenquellen, verbund
 from .analyse import hinweise, messung, motor
 from .analyse import verlauf as befund_verlauf
@@ -33,6 +34,7 @@ from .const import (
     GERAET,
     GERAETE_DATEN_FELDER,
     LIVE_MINUTEN,
+    NAME,
     REPO,
     SIGNAL_GERAETE,
     SIGNAL_NEU,
@@ -527,6 +529,39 @@ class Hausanalyse:
         """Stand der Antwort, wie ihn die letzte Analyse zeigt (mit „besteht weiterhin“) – None ohne Antwort."""
         a = (self._befund(befund_id) or {}).get("antwort")
         return a if isinstance(a, dict) and a.get("status") else None
+
+    # ------------------------------------------------------------------ peBs Assistent „Zu entscheiden“ (ab 1.27.0)
+
+    def assistent_offen(self, mit_verworfen: bool = False) -> dict[str, Any]:
+        """Befunde „zu prüfen“ und Claudes offene Vorschläge als Gruppen für „Zu entscheiden“."""
+        return {"ok": True, "name": NAME,
+                "gruppen": assi.gruppen(self.alle_befunde, self.ergebnis.get("bereiche"), self.rueckfragen.liste,
+                                        dt_util.now().date().isoformat(), mit_verworfen)}
+
+    async def async_assistent_entscheiden(self, gruppe: str, eid: str, aktion: str,
+                                          werte: dict[str, Any] | None) -> dict[str, Any]:
+        """Antwort aus „Zu entscheiden“ – dieselben Wege wie die Karte."""
+        if gruppe == assi.GRUPPE_VORSCHLAEGE or aktion.startswith("vorschlag:"):
+            vid = aktion.split(":", 1)[1] if aktion.startswith("vorschlag:") else eid
+            auftrag, _, nr = vid.rpartition(":")
+            was = "uebernehmen" if aktion != "nicht" else "vorschlag_ablehnen"
+            try:
+                r = await self.rueckfragen.async_auftrag({"aktion": was, "auftrag": auftrag, "vorschlag": nr})
+            except HomeAssistantError as err:
+                return {"ok": False, "fehler": str(err)}
+            return {"ok": True, "text": r.get("hinweis") or ("Übernommen." if was == "uebernehmen" else "Nicht übernommen.")}
+        if gruppe != assi.GRUPPE_BEFUNDE:
+            return {"ok": False, "fehler": f"Unbekannter Bereich „{gruppe}“."}
+        if self._befund(eid) is None:
+            return {"ok": False, "fehler": "Diesen Befund gibt es nicht mehr."}
+        try:
+            a = assi.befund_antwort(aktion, werte)
+        except ValueError as err:
+            return {"ok": False, "fehler": str(err)}
+        r = await self.async_beantworten(eid, a["antwort"], a["notiz"], a["spaeter"])
+        if not r.get("ok", True):
+            return {"ok": False, "fehler": r.get("fehler") or "Nicht gespeichert."}
+        return {"ok": True, "text": r.get("text") or "Gespeichert."}
 
     async def async_beantworten(self, befund_id: str, antwort: str, notiz: str | None = None,
                                 spaeter: str | None = None, *, von: str = "", auftrag: str = "",
