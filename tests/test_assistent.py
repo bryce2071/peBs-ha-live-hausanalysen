@@ -70,3 +70,10 @@ def test_messwerte_in_der_frage():
     assert assi.entitaeten({"id": "heizung.warm_Küche", "titel": "Küche ist wärmer"}, opt, raum) == ["sensor.t1", "climate.k"]
     g = assi.gruppen(_befunde(), BEREICHE, [], HEUTE, messwerte=lambda b: {"verlauf": {"entitaeten": [b["id"]]}})
     assert all(e["verlauf"]["entitaeten"] for e in g[0]["eintraege"])
+
+
+def test_unklare_antwort_zeigt_den_befund():
+    """Ab 1.35.1: worum es ging, steht in der Frage – auch wenn es den Befund nicht mehr gibt."""
+    w = [{"befund": "pv.x", "zeit": "2027-01-02T09:00:00+01:00", "titel": "Viel Sonne", "text": "Text", "eigen": "Blaue Mappe"}]
+    e = assi.antwort_eintraege([{"text": "Blaue Mappe", "bedeutung": ""}], [], HEUTE, w)[0]
+    assert e["details"][0]["titel"] == "Viel Sonne" and "Gewählt bei: Viel Sonne" in e["hinweis"]

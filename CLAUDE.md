@@ -613,3 +613,6 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - `koordinator._messwerte(b)` → `tabelle` (Stand jetzt) und `verlauf` (`entitaeten`, `stunden`; Diagramm ab peBs Assistent
   1.119.0). Welche Entitäten: `assistent.entitaeten` – in der Kennung bzw. mit Name oder Raum genannt, sonst
   `FELDER_BEFUND`/`FELDER_BEREICH` (Felder aus `const.py`). Neue Befunde dort eintragen. Test: `test_messwerte_in_der_frage`.
+
+- Ab 1.35.1: „Was bedeutet deine Antwort …?“ zeigt unter `details` die Befunde, bei denen so geantwortet wurde, aus `wissen`
+  (auch wenn es den Befund nicht mehr gibt). Test: `test_unklare_antwort_zeigt_den_befund`.

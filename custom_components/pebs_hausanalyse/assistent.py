@@ -196,7 +196,8 @@ def antwort_text(eid: str, eigene: list[dict[str, Any]] | None) -> str:
     return next((e["text"] for e in eigene or [] if antwort_id(e["text"]) == eid), "")
 
 
-def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[str, Any]] | None, heute: str) -> list[dict[str, Any]]:
+def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[str, Any]] | None, heute: str,
+                      wissen: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Eigene Antworten, die die Hausanalyse nicht versteht – je eine Frage „Was bedeutet …?“ (ab 1.28.0)."""
     aus = []
     for e in eigene or []:
@@ -205,6 +206,9 @@ def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[st
         bei = [str(b.get("titel") or "") for b in befunde or []
                if hs.eigen_schluessel((b.get("antwort") or {}).get("eigen") if isinstance(b.get("antwort"), dict) else "")
                == hs.eigen_schluessel(e["text"])]
+        # ab 1.35.1: aus dem Gemerkten – steht auch da, wenn es den Befund nicht mehr gibt (Regel: alles in der Frage)
+        belege = [w for w in wissen or [] if hs.eigen_schluessel(w.get("eigen")) == hs.eigen_schluessel(e["text"])][-8:]
+        bei = bei or [str(w.get("titel") or "") for w in belege]
         aus.append({
             "id": antwort_id(e["text"]), "datum": heute, "titel": f"Was bedeutet deine Antwort „{e['text']}“?",
             "unter": "Neue eigene Antwort in der Hausanalyse",
@@ -213,6 +217,10 @@ def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[st
                        + (f"\nGewählt bei: {'; '.join(dict.fromkeys(bei))[:300]}" if bei else ""),
             "aktionen": [{"key": z, "name": hs.STATUS_TEXT.get(z, z).capitalize(), "icon": "mdi:tag-outline",
                           **({"haupt": True} if z == "falsch" else {})} for z in hs.BEDEUTUNGEN],
+            **({"details_titel": "Hier hast du so geantwortet", "details": [
+                {"id": f"bei:{i}", "datum": str(w.get("zeit") or "")[:10], "titel": w.get("titel") or str(w.get("befund") or ""),
+                 "text": "\n".join(x for x in (w.get("text") or "", f"Deine Notiz: {w['notiz']}" if w.get("notiz") else "") if x)}
+                for i, w in enumerate(belege)]} if belege else {}),
         })
     return aus
 
@@ -220,7 +228,8 @@ def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[st
 def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | None,
             auftraege: list[dict[str, Any]] | None, heute: str, mit_verworfen: bool = False,
             eigene: list[dict[str, Any]] | None = None,
-            messwerte: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+            messwerte: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+            wissen: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     bereiche = bereiche or {}
     vorschl = offene_vorschlaege(auftraege)
     je_befund: dict[str, list] = {}
@@ -264,7 +273,7 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
         {"key": GRUPPE_ANTWORTEN, "titel": "Hausanalyse: neue Antworten", "icon": "mdi:tag-plus-outline",
          "text": "Eigene Antworten, die du an einem Befund eingetippt hast und die die Hausanalyse nicht von selbst "
                  "versteht. Sag einmal, was sie bedeuten – danach gelten sie wie der gewählte Stand.",
-         "leer": "Keine unklaren Antworten.", "eintraege": antwort_eintraege(eigene, befunde, heute), "verworfen": []},
+         "leer": "Keine unklaren Antworten.", "eintraege": antwort_eintraege(eigene, befunde, heute, wissen), "verworfen": []},
     ]
 
 
