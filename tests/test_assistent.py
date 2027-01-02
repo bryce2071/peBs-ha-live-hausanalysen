@@ -77,3 +77,12 @@ def test_unklare_antwort_zeigt_den_befund():
     w = [{"befund": "pv.x", "zeit": "2027-01-02T09:00:00+01:00", "titel": "Viel Sonne", "text": "Text", "eigen": "Blaue Mappe"}]
     e = assi.antwort_eintraege([{"text": "Blaue Mappe", "bedeutung": ""}], [], HEUTE, w)[0]
     assert e["details"][0]["titel"] == "Viel Sonne" and "Gewählt bei: Viel Sonne" in e["hinweis"]
+
+
+def test_eigene_antwort_ohne_notiz_steht_am_befund():
+    """Ab 1.35.2: ohne Notiz ist nichts gemerkt – die Antwort kommt vom Befund; benutzt sie keiner, wird nicht gefragt."""
+    eigene = [{"text": "Blaue Mappe", "bedeutung": ""}]
+    a = {"pv.x": {"eigen": "Blaue Mappe", "zeit": "2027-01-02T09:00:00+01:00", "titel": "Viel Sonne", "text": "Text"}, "y": {}}
+    e = assi.antwort_eintraege(eigene, [], HEUTE, assi.antworten_mit_wissen([], a))[0]
+    assert e["details"][0]["titel"] == "Viel Sonne" and e["details"][0]["datum"] == "2027-01-02"
+    assert assi.antwort_eintraege(eigene, [], HEUTE, assi.antworten_mit_wissen(None, {})) == []

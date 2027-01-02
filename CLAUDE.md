@@ -616,3 +616,5 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 
 - Ab 1.35.1: „Was bedeutet deine Antwort …?“ zeigt unter `details` die Befunde, bei denen so geantwortet wurde, aus `wissen`
   (auch wenn es den Befund nicht mehr gibt). Test: `test_unklare_antwort_zeigt_den_befund`.
+- Ab 1.35.2: `assistent.antworten_mit_wissen` nimmt dazu die gültigen Antworten (`zustand["antworten"]`) – `wissen` enthält nur
+  Antworten mit Notiz oder „stimmt nicht“ (`hinweise.merkbar`). Ist gerade kein Befund so beantwortet, entfällt die Frage.

@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.35.1";
+  const VERSION = "1.35.2";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";

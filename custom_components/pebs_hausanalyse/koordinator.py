@@ -549,7 +549,7 @@ class Hausanalyse:
         return {"ok": True, "name": NAME,
                 "gruppen": assi.gruppen(self.alle_befunde, self.ergebnis.get("bereiche"), self.rueckfragen.liste,
                                         dt_util.now().date().isoformat(), mit_verworfen, self.eigene_antworten(), self._messwerte,
-                                        list(self.zustand.get("wissen") or []))}
+                                        assi.antworten_mit_wissen(self.zustand.get("wissen"), self.zustand.get("antworten")))}
 
     def _messwerte(self, b: dict[str, Any]) -> dict[str, Any]:
         """Messwerte zu einem Befund (ab 1.35.0): `tabelle` = Stand jetzt, `verlauf` = Diagramm aus dem Verlauf."""

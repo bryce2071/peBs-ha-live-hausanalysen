@@ -196,6 +196,18 @@ def antwort_text(eid: str, eigene: list[dict[str, Any]] | None) -> str:
     return next((e["text"] for e in eigene or [] if antwort_id(e["text"]) == eid), "")
 
 
+def antworten_mit_wissen(wissen: list[dict[str, Any]] | None, antworten: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Ab 1.35.2: Gemerktes und dazu die gültigen Antworten – gemerkt wird nur mit Notiz oder „stimmt nicht“, eine eigene
+    Antwort ohne Notiz steht allein an ihrem Befund."""
+    aus = list(wissen or [])
+    schon = {(w.get("befund"), w.get("zeit")) for w in aus}
+    for bid, a in (antworten or {}).items():
+        if isinstance(a, dict) and a.get("eigen") and (bid, a.get("zeit")) not in schon:
+            aus.append({"befund": bid, "zeit": a.get("zeit"), "titel": a.get("titel") or "", "text": a.get("text") or "",
+                        "notiz": a.get("notiz") or "", "eigen": a["eigen"]})
+    return sorted(aus, key=lambda w: str(w.get("zeit") or ""))
+
+
 def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[str, Any]] | None, heute: str,
                       wissen: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Eigene Antworten, die die Hausanalyse nicht versteht – je eine Frage „Was bedeutet …?“ (ab 1.28.0)."""
@@ -208,6 +220,8 @@ def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[st
                == hs.eigen_schluessel(e["text"])]
         # ab 1.35.1: aus dem Gemerkten – steht auch da, wenn es den Befund nicht mehr gibt (Regel: alles in der Frage)
         belege = [w for w in wissen or [] if hs.eigen_schluessel(w.get("eigen")) == hs.eigen_schluessel(e["text"])][-8:]
+        if not belege and not bei:
+            continue  # ab 1.35.2: so ist gerade kein Befund beantwortet – dann gibt es nichts zu klären
         bei = bei or [str(w.get("titel") or "") for w in belege]
         aus.append({
             "id": antwort_id(e["text"]), "datum": heute, "titel": f"Was bedeutet deine Antwort „{e['text']}“?",
