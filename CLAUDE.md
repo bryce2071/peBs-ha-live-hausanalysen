@@ -604,3 +604,12 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   Temperatur erkennen“ nutzt dieselbe Regel wie `temperatur_urteil` (erst ≥ 1 K kälter, dann ≥ 1 K wärmer) und lässt dann wieder
   heizen. Anleitung samt Rückbau und eigenem Raumfühler: Dashboard „Haus“, Tab „Heizung“, Abschnitt „Küche“. Bekommt die Küche
   einen eigenen Fühler, an drei Stellen ändern: ThermoSmart, Automation und hier im Options-Schritt `fensterfuehler`.
+
+## Jede Frage bringt ihre Messwerte mit (ab 1.35.0)
+
+- Regel des Nutzers vom 2.1.2027 für alle peBs-Integrationen: Was er entscheiden soll, muss er dort ansehen können, wo er
+  entscheidet – Dokumente, Buchungen, Messwerte, Quellen. Kein „ansehen in der Karte“, kein bloßer Dateiname; und erst
+  selbst nachsehen, dann fragen. Neue Fragen ohne Belege nicht ausliefern (Prüfung: `pebs_assistent.fragen_pruefen`).
+- `koordinator._messwerte(b)` → `tabelle` (Stand jetzt) und `verlauf` (`entitaeten`, `stunden`; Diagramm ab peBs Assistent
+  1.119.0). Welche Entitäten: `assistent.entitaeten` – in der Kennung bzw. mit Name oder Raum genannt, sonst
+  `FELDER_BEFUND`/`FELDER_BEREICH` (Felder aus `const.py`). Neue Befunde dort eintragen. Test: `test_messwerte_in_der_frage`.

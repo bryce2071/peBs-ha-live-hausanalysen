@@ -17,6 +17,7 @@ Reine Logik ohne Home Assistant (testbar mit ``python -m pytest tests``). Vorlag
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from .analyse import hinweise as hs
@@ -77,6 +78,49 @@ def offene_vorschlaege(auftraege: list[dict[str, Any]] | None) -> list[tuple[dic
             if isinstance(v, dict) and not v.get("uebernommen") and not v.get("abgelehnt"):
                 aus.append((a, nr, v))
     return aus
+
+
+# ---------------------------------------------------------------- Messwerte zu jeder Frage (ab 1.35.0)
+# Welche Einstellungen (const.Feld) hinter einem Befund stecken: Kennung (ohne Bereich) → Felder; sonst nach Bereich
+
+FELDER_BEFUND = {
+    "vorlauf": ("hk_vorlauf_soll", "hk_vorlauf_ist", "wp_vorlauf", "wp_ruecklauf", "aussentemp"),
+    "messung_plausibel": ("wp_leistung", "wp_strom_messung", "wp_strom_heizen", "wp_strom_ww"),
+    "wallbox_netz": ("wallbox_leistung", "netz_leistung", "akku_soc"),
+    "grundlast": ("grundlast_quelle", "netz_leistung"),
+    "akku": ("akku_soc", "akku_laden", "akku_entladen"),
+    "warmwasser": ("ww_temp", "ww_soll"), "ww_": ("ww_temp", "ww_soll"),
+    "abtau": ("abtauen", "aussentemp", "wp_leistung"), "takt": ("verdichter", "wp_leistung"),
+    "starts": ("verdichter", "wp_leistung"),
+}
+FELDER_BEREICH = {
+    "waermepumpe": ("wp_leistung", "wp_vorlauf", "wp_ruecklauf", "aussentemp"), "strom": ("netz_leistung", "netz_bezug"),
+    "pv": ("pv_leistung", "akku_soc", "netz_einspeisung"), "auto": ("auto_soc", "wallbox_leistung"),
+    "geraete": ("kuehlschrank", "waschmaschine", "trockner", "geschirrspueler"),
+}
+MAX_VERLAUF = 6
+
+
+def entitaeten(b: dict[str, Any], opt: dict[str, Any], namen: dict[str, str]) -> list[str]:
+    """Entitäten hinter dem Befund. Zuerst die in der Kennung und die mit Namen oder Raum genannten (Räume, Fenster),
+    dann die Messwerte nach `FELDER_BEFUND`, sonst die des Bereichs. `namen`: Entität → „Name | Raum“."""
+    bid = str(b.get("id") or "")
+    bereich, _, rest = bid.partition(".")
+    text = f"{b.get('titel') or ''} {b.get('text') or ''}".lower()
+    aus = [e for e in namen if e in bid]
+    # längere Kennungen enthalten kürzere („…_opening_2“): nur die längste zählt
+    aus = [e for e in aus if not any(e != x and e in x for x in aus)]
+    if not aus:
+        for e, n in namen.items():
+            teile = [t.strip().lower() for t in n.split("|")]
+            if any(len(t) >= 4 and t in text for t in teile):
+                aus.append(e)
+    if not aus:
+        felder = next((f for teil, f in FELDER_BEFUND.items() if teil in rest), FELDER_BEREICH.get(bereich, ()))
+        for f in felder:
+            wert = opt.get(f)
+            aus += wert if isinstance(wert, list) else [wert] if wert else []
+    return list(dict.fromkeys(str(e) for e in aus))[:MAX_VERLAUF]
 
 
 def befund_eintrag(b: dict[str, Any], bereich_name: str, heute: str,
@@ -175,7 +219,8 @@ def antwort_eintraege(eigene: list[dict[str, Any]] | None, befunde: list[dict[st
 
 def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | None,
             auftraege: list[dict[str, Any]] | None, heute: str, mit_verworfen: bool = False,
-            eigene: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+            eigene: list[dict[str, Any]] | None = None,
+            messwerte: Callable[[dict[str, Any]], dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     bereiche = bereiche or {}
     vorschl = offene_vorschlaege(auftraege)
     je_befund: dict[str, list] = {}
@@ -194,6 +239,8 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
         bereich = bereiche.get(b.get("bereich")) or {}
         name = str(bereich.get("name") or bereich.get("titel") or b.get("bereich") or "")
         e, offen = befund_eintrag(b, name, heute, je_befund.get(bid) or [], eigene)
+        if offen and messwerte:
+            e.update(messwerte(b))
         im_berater[bid] = offen
         (offen_b if offen else zu_b).append(e)
     # Vorschläge: zu einem Befund aus der Gruppe oben nicht noch einmal (offen = Antwort am Befund, zu = entfällt)
@@ -208,7 +255,7 @@ def gruppen(befunde: list[dict[str, Any]] | None, bereiche: dict[str, Any] | Non
                  "ich nicht und ignoriert, dazu Grund oder Notiz – oder eine eigene Antwort als freien Text.\n"
                  "Hat Claude zu einem Befund etwas vorgeschlagen, steht es hier als zusätzliche Antwort.\n"
                  "„Erledigt“ gilt eine Weile – besteht das Problem danach noch, steht der Befund wieder da.\n"
-                 "Messwerte und Einzelheiten zeigt weiter die Karte.",
+                 "Unter jedem Eintrag stehen die Messwerte, auf denen er beruht – der Stand jetzt und der Verlauf.",
          "leer": "Nichts offen.", "eintraege": offen_b, "verworfen": zu_b if mit_verworfen else []},
         {"key": GRUPPE_VORSCHLAEGE, "titel": "Hausanalyse: Vorschläge von Claude", "icon": "mdi:lightbulb-on-outline",
          "text": "Vorschläge aus Claudes Antworten auf deine Rückfragen: Gerätedaten, Einstellungen, Befunde.\n"

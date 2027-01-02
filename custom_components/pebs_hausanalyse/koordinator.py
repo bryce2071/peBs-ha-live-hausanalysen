@@ -11,6 +11,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
@@ -547,7 +548,52 @@ class Hausanalyse:
         """Befunde „zu prüfen“ und Claudes offene Vorschläge als Gruppen für „Zu entscheiden“."""
         return {"ok": True, "name": NAME,
                 "gruppen": assi.gruppen(self.alle_befunde, self.ergebnis.get("bereiche"), self.rueckfragen.liste,
-                                        dt_util.now().date().isoformat(), mit_verworfen, self.eigene_antworten())}
+                                        dt_util.now().date().isoformat(), mit_verworfen, self.eigene_antworten(), self._messwerte)}
+
+    def _messwerte(self, b: dict[str, Any]) -> dict[str, Any]:
+        """Messwerte zu einem Befund (ab 1.35.0): `tabelle` = Stand jetzt, `verlauf` = Diagramm aus dem Verlauf."""
+        reg, areas = er.async_get(self.hass), ar.async_get(self.hass)
+        dreg = dr.async_get(self.hass)
+
+        def name(eid: str) -> str:
+            st = self.hass.states.get(eid)
+            return str((st.attributes.get("friendly_name") if st else "") or eid)
+
+        def raum(eid: str) -> str:
+            e = reg.async_get(eid)
+            geraet = dreg.async_get(e.device_id) if e and e.device_id else None
+            a = areas.async_get_area((e.area_id if e else None) or (geraet.area_id if geraet else None) or "")
+            return a.name if a else ""
+
+        namen: dict[str, str] = {}
+        for f in ("raumfuehler", "thermostate", "raumregler") if str(b.get("id") or "").startswith("heizung") else \
+                ("fenster",) if str(b.get("id") or "").startswith("fenster") else ():
+            for eid in self.opt.get(f) or []:
+                namen[str(eid)] = f"{name(eid)} | {raum(eid)}" if f != "fenster" else name(eid)
+        ids = [e for e in assi.entitaeten(b, self.opt, namen) if self.hass.states.get(e) is not None]
+        if not ids:
+            return {}
+        zeilen = []
+        for eid in ids:
+            st = self.hass.states.get(eid)
+            einheit = str(st.attributes.get("unit_of_measurement") or "")
+            wert: Any = st.state
+            hinweis = ""
+            if eid.startswith("climate."):
+                wert, einheit = st.attributes.get("current_temperature"), "°C"
+                if st.attributes.get("temperature") is not None:
+                    hinweis = f"eingestellt: {st.attributes['temperature']} °C"
+            elif eid.startswith("binary_sensor."):
+                wert = {"on": "offen" if "fenster" in str(b.get("id")) else "an", "off": "zu" if "fenster" in str(b.get("id"))
+                        else "aus", "unavailable": "nicht erreichbar", "unknown": "unbekannt"}.get(st.state, st.state)
+                hinweis = f"seit {dt_util.as_local(st.last_changed).strftime('%d.%m. %H:%M')}"
+            else:
+                try:
+                    wert = round(float(st.state), 2)
+                except (TypeError, ValueError):
+                    wert = {"unavailable": "nicht erreichbar", "unknown": "unbekannt"}.get(st.state, st.state)
+            zeilen.append({"name": name(eid), "wert": wert, "einheit": einheit, "hinweis": hinweis})
+        return {"tabelle": zeilen, "tabelle_titel": "Messwerte jetzt", "verlauf": {"entitaeten": ids, "stunden": 72}}
 
     async def async_assistent_entscheiden(self, gruppe: str, eid: str, aktion: str,
                                           werte: dict[str, Any] | None) -> dict[str, Any]:

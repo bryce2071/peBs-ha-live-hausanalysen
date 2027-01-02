@@ -57,3 +57,16 @@ def test_abgelehnt_faellt_weg_und_antworten():
         "antwort": "spaeter", "spaeter": "2027-01-10", "notiz": "x"}
     with pytest.raises(ValueError):
         assi.befund_antwort("vorschlag:r1:0", None)
+
+
+def test_messwerte_in_der_frage():
+    """Ab 1.35.0: welche Messwerte hinter einem Befund stehen."""
+    opt = {"wp_vorlauf": "sensor.vorlauf", "hk_vorlauf_soll": "sensor.soll", "pv_leistung": ["sensor.pv1", "sensor.pv2"]}
+    assert assi.entitaeten({"id": "waermepumpe.vorlauf_hoch"}, opt, {}) == ["sensor.soll", "sensor.vorlauf"]
+    assert assi.entitaeten({"id": "pv.irgendwas"}, opt, {}) == ["sensor.pv1", "sensor.pv2"]
+    namen = {"binary_sensor.f": "Fenster A", "binary_sensor.f_2": "Fenster B"}
+    assert assi.entitaeten({"id": "fenster.nicht_erreichbar_binary_sensor.f_2"}, opt, namen) == ["binary_sensor.f_2"]
+    raum = {"sensor.t1": "Fühler | Küche", "climate.k": "Thermostat 5 | Küche", "sensor.t2": "Fühler | Bad oben"}
+    assert assi.entitaeten({"id": "heizung.warm_Küche", "titel": "Küche ist wärmer"}, opt, raum) == ["sensor.t1", "climate.k"]
+    g = assi.gruppen(_befunde(), BEREICHE, [], HEUTE, messwerte=lambda b: {"verlauf": {"entitaeten": [b["id"]]}})
+    assert all(e["verlauf"]["entitaeten"] for e in g[0]["eintraege"])

@@ -515,7 +515,7 @@ def installieren() -> None:
            SupportsResponse=SupportsResponse, Event=Event)
     _modul("homeassistant.exceptions", HomeAssistantError=HomeAssistantError, ServiceValidationError=ServiceValidationError)
     _modul("homeassistant.const", MATCH_ALL="*", Platform=Platform, UnitOfTemperature=UnitOfTemperature)
-    _modul("homeassistant.util.dt", now=lambda: UHR.jetzt, utcnow=lambda: UHR.jetzt.astimezone(dt.UTC),
+    _modul("homeassistant.util.dt", now=lambda: UHR.jetzt, as_local=lambda t: t, utcnow=lambda: UHR.jetzt.astimezone(dt.UTC),
            parse_datetime=lambda t: dt.datetime.fromisoformat(t), get_default_time_zone=lambda: ZEITZONE)
     _modul("homeassistant.config_entries", ConfigEntry=ConfigEntry, ConfigEntryState=ConfigEntryState, ConfigFlow=ConfigFlow,
            ConfigFlowResult=dict, OptionsFlow=OptionsFlow)
