@@ -608,7 +608,7 @@
         },
         "aktion": {
           "name": "Aktion",
-          "description": "erledigt, hat_sich_erledigt, anders, offen, vorschlag:<Kennung> – bei Vorschlägen uebernehmen oder nicht."
+          "description": "erledigt, hat_sich_erledigt, anders, offen, vorschlag:KENNUNG – bei Vorschlägen uebernehmen oder nicht."
         },
         "werte": {
           "name": "Werte",
