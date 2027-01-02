@@ -6,7 +6,7 @@ const path = require("node:path");
 
 globalThis.HTMLElement = class {
   attachShadow() {
-    this.shadowRoot = { innerHTML: "", activeElement: null, querySelectorAll: () => [] };
+    this.shadowRoot = { innerHTML: "", activeElement: null, querySelectorAll: () => [], addEventListener() {} };
     return this.shadowRoot;
   }
 };
