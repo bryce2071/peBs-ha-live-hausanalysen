@@ -26,7 +26,7 @@
  */
 
 (() => {
-  const VERSION = "1.36.0";
+  const VERSION = "1.37.0";
   const TYP = "hausanalyse-karte";
   const DOMAIN = "pebs_hausanalyse";
   const STATUS = "sensor.hausanalyse_status";
@@ -72,6 +72,11 @@
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  /* Groß ansehen, zoomen und drucken in der gemeinsamen Ansicht des peBs Assistenten (ab dessen 1.122.0; gleich in allen
+     peBs-Karten): Merkmal für einen Link, Knopf oder ein Bild, den Tipp fängt der Assistent ab. Ohne ihn bleibt ein Link ein
+     gewöhnlicher Link; Knöpfe nur zeigen, wenn pebsAnsehenDa(). */
+  const pebsAnsehen = (o) => ` data-pebs-ansehen="${esc(JSON.stringify(o))}"`;
+  const pebsAnsehenDa = () => typeof window.pebsAssistent?.ansehen === "function";
 
   /** „1 Warnung“, „2 Warnungen“, „3 Verbesserungen“ … */
   const anzahlText = (s, n) => `${n} ${n === 1 ? STUFE_TEXT[s] : STUFE_MEHRZAHL[s] || STUFE_TEXT[s]}`;
@@ -3510,6 +3515,7 @@
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
         "<b>Mit zwei Fingern zoomen (neu in 1.36):</b> Das Foto eines Typenschilds lässt sich mit zwei Fingern größer und kleiner ziehen; die Stelle zwischen den Fingern bleibt stehen, mit einem Finger schiebst du den Ausschnitt. Am Rechner: Strg + Mausrad. Gezoomt wird nur die Datei in ihrem Rahmen, nicht die ganze Seite.",
+        "<b>Groß ansehen und drucken (neu in 1.37):</b> Das Foto eines Typenschilds öffnet beim Antippen groß (bisher in einem neuen Fenster), darunter steht „Drucken“. Dort gibt es Plus und Minus, zwei Finger zum Zoomen und „Drucken“: Das schickt es direkt an den Drucker zu Hause (Schwarzweiß voreingestellt; Farbe, Seiten und Exemplare wählst du vorher), gespeichert wird nichts. Das Kreuz oder die Zurück-Taste schließt die Ansicht, du bist wieder an derselben Stelle. Braucht den peBs Assistenten (ab 1.122).",
         "<b>Auch „Verbesserung“ im Persönlichen Assistenten (neu in 1.32):</b> Befunde der Stufe <b>Verbesserung</b> beantwortest du jetzt ebenfalls im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ – wie schon Warnungen und Störungen. Sie haben hier statt Kreis, „Stand“ und Notiz den Knopf „Im Berater entscheiden“, der direkt zum Eintrag springt; dort steht vor dem Titel, was es ist („Verbesserung: …“). <b>Info</b> bleibt hier in der Karte: Das sind reine Mitteilungen, bei denen es nichts zu entscheiden gibt. Die Zahl links bei „Haus“ zählt weiter nur Warnungen und Störungen.",
         "<b>Stufe vor jeder Zeile (neu in 1.29):</b> Vor jedem Befund steht jetzt, was er ist: <b>Info</b> (reine Mitteilung), <b>Verbesserung</b> (du kannst etwas tun oder bewusst lassen), <b>Warnung</b> (bitte prüfen) oder <b>Störung</b>. Bisher stand das nur bei Warnungen und Störungen, und zwar hinter dem Titel. Bei beantworteten Befunden bleibt die ursprüngliche Stufe stehen. Im peBs Assistenten steht dieselbe Stufe vor dem Titel des Eintrags.",
         "<b>Entscheiden im Persönlichen Assistenten (neu in 1.27):</b> Alles, was als „zu prüfen“ zählt (Störungen und Warnungen – die Zahl links bei „Haus“), beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Hausanalyse: zu prüfen“). Der Befund bleibt hier mit allen Messwerten und Erklärungen stehen; statt Kreis, „Stand“ und Notiz hat er den Knopf <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag. Dort: Erledigt, Nichts zu tun, Anders beantworten … (zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert, mit Grund oder Notiz). <b>Vorschläge von Claude</b> unter seinen Antworten haben statt „Übernehmen“ denselben Knopf: Gehört der Vorschlag zu einem Befund, der im Berater offen steht, ist er dort eine zusätzliche Antwort an diesem Befund („Claudes Vorschlag: …“) – jedes Thema steht nur einmal da; alle anderen stehen unter „Hausanalyse: Vorschläge von Claude“ mit „Übernehmen“ und „Nicht übernehmen“. Was du dort abhakst, verschwindet auch hier aus der Zahl. <b>Hier bleiben:</b> Gerätedaten und Typenschild, Rückfragen stellen, die geführte Messung und Befunde, die nur „Zur Info“ oder „Verbesserung möglich“ sind. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
@@ -3673,7 +3679,7 @@
         html += `<details class="geraet" data-k="${esc(k)}"${this._istOffen(k, false) ? " open" : ""}><summary>`
           + `<span class="t">${esc(g.name)}</span><span class="euro">${esc(kurzText || "noch nichts eingetragen")}</span></summary>`
           + `<div class="koerper">`
-          + (bildUrl ? `<div class="pebs-zb"><a href="${esc(bildUrl)}" target="_blank" rel="noopener"><img class="typenschild" src="${esc(bildUrl)}" `
+          + (bildUrl ? `<div class="pebs-zb"><a href="${esc(bildUrl)}" target="_blank" rel="noopener"${pebsAnsehen({ bild: bildUrl, titel: `Typenschild ${g.name}` })}><img class="typenschild" src="${esc(bildUrl)}" `
             + `alt="Typenschild ${esc(g.name)}"></a></div>` : "")
           + feld("hersteller_modell", "Hersteller und Modell", "wie auf dem Typenschild, z. B. Bosch KGV36VL32")
           + feld("art", "Art", g.key === "kuehlschrank" ? "z. B. Kühl-Gefrier-Kombi, 2 Türen, 300 l" : "")
@@ -3687,6 +3693,7 @@
           + `<ha-icon icon="mdi:camera-outline"></ha-icon>${g.foto ? "Neu fotografieren" : "Typenschild fotografieren"}</label>`
           + `<label class="knopf"><input type="file" accept="image/*" data-typenschild="${esc(g.key)}" hidden>`
           + `<ha-icon icon="mdi:image-outline"></ha-icon>Foto auswählen</label>`
+          + (bildUrl && pebsAnsehenDa() ? `<button${pebsAnsehen({ bild: bildUrl, titel: `Typenschild ${g.name}`, drucken: true })}><ha-icon icon="mdi:printer-outline"></ha-icon>Drucken</button>` : "")
           + (g.ausblendbar ? `<button class="leise" data-aktion="geraet_ausblenden" data-geraet="${esc(g.key)}" data-name="${esc(g.name)}">`
             + `<ha-icon icon="mdi:eye-off-outline"></ha-icon>Ausblenden</button>` : "")
           + `</div>`

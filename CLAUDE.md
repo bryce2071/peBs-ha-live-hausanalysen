@@ -629,3 +629,14 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   (auch wenn es den Befund nicht mehr gibt). Test: `test_unklare_antwort_zeigt_den_befund`.
 - Ab 1.35.2: `assistent.antworten_mit_wissen` nimmt dazu die gültigen Antworten (`zustand["antworten"]`) – `wissen` enthält nur
   Antworten mit Notiz oder „stimmt nicht“ (`hinweise.merkbar`). Ist gerade kein Befund so beantwortet, entfällt die Frage.
+
+## Groß ansehen und drucken (ab 1.37.0, gemeinsame Ansicht im peBs Assistenten)
+
+- Wunsch des Nutzers vom 2.1.2027: „Drucken“ und Zoomen mit zwei Fingern überall, wo ein Dokument, ein Foto „oder sonst
+  irgendwas“ angezeigt oder geöffnet wird. Die Ansicht liegt einmal im peBs Assistenten (ab 1.122.0,
+  `frontend/pebs-ansehen.js`; Abschnitt „Gemeinsame Ansicht“ in dessen CLAUDE.md, Angaben in dessen README).
+- Hier nur das Merkmal `data-pebs-ansehen` (Helfer `pebsAnsehen`, `pebsAnsehenDa`, `pebsPaperless` – gleich in allen
+  peBs-Karten): Den Tipp fängt der Assistent am `document` ab, die Karte sieht ihn nicht. Ohne Assistenten bleibt alles wie
+  vorher. Stellen: Foto vom Typenschild (`_geraeteHtml`).
+- Neue Stellen, die eine Datei zeigen oder öffnen, ebenso bauen – nicht mit `window.open` auf eine Datei. Ausdrückliche
+  Knöpfe „In Paperless“ und „Öffnen“ bleiben.
